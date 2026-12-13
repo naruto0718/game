@@ -1,0 +1,2692 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>치이카와: 풀뽑기와 토벌 대모험 (Beta v0.2)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #E8F6E8;
+      color: #4A3728;
+      touch-action: none;
+    }
+
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+
+    .pixel-panel {
+      background: rgba(255, 253, 247, 0.94);
+      border: 3px solid #6D4C3D;
+      box-shadow: 0 5px 0 #6D4C3D, 0 10px 20px rgba(74, 55, 40, 0.16);
+    }
+
+    .btn-rpg {
+      border: 2.5px solid #5C3D2E;
+      box-shadow: 0 3px 0 #5C3D2E;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-rpg:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 #5C3D2E;
+    }
+    .btn-rpg:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes bounceIdle {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .battle-idle {
+      animation: bounceIdle 1.2s ease-in-out infinite;
+    }
+
+    @keyframes shakeHit {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-5px); }
+    }
+    .battle-hit {
+      animation: shakeHit 0.35s ease-in-out;
+    }
+
+    @keyframes popModal {
+      0% { transform: scale(0.86); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popModal 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .nice-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .nice-scroll::-webkit-scrollbar-thumb { background: rgba(141, 110, 99, 0.5); border-radius: 99px; }
+  </style>
+</head>
+<body class="flex flex-col justify-between">
+
+  <!-- =========================================
+       TOP RPG HUD (장소, 랭크, 코인, 간식, 메뉴)
+       ========================================= -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+    <div class="max-w-3xl mx-auto flex flex-col gap-1.5">
+      <div class="flex items-center justify-between gap-1.5">
+        <!-- Area & Rank Badge -->
+        <div class="pixel-panel rounded-2xl px-3 py-1.5 flex items-center gap-2 pointer-events-auto">
+          <span id="hud-zone-icon" class="text-lg">🗺️</span>
+          <div>
+            <div id="hud-zone-name" class="font-jua text-sm sm:text-base leading-tight text-amber-950">1단계: 풀뽑기 마을</div>
+            <div id="hud-rank-text" class="text-[10px] font-bold text-emerald-700 leading-none">초보 풀뽑기 5급 · Lv.1</div>
+          </div>
+        </div>
+
+        <!-- Resources & Quick Menu -->
+        <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
+          <div id="hud-stat-bonus" onclick="openMenuModal('bag')" class="hidden sm:flex cursor-pointer pixel-panel rounded-2xl px-2.5 py-1 items-center gap-1.5" title="장착 아이템 능력치 보너스">
+            <span class="font-jua text-xs text-rose-600">⚔️+0</span>
+            <span class="font-jua text-xs text-emerald-600">❤️+0</span>
+          </div>
+          <div class="pixel-panel rounded-2xl px-2.5 py-1 flex items-center gap-1" title="보유 코인">
+            <span class="text-sm">🪙</span>
+            <span id="hud-coins" class="font-jua text-xs sm:text-sm text-amber-700">120</span>
+          </div>
+          <div class="pixel-panel rounded-2xl px-2.5 py-1 flex items-center gap-1" title="친구 영입용 간식(푸딩)">
+            <span class="text-sm">🍮</span>
+            <span id="hud-snacks" class="font-jua text-xs sm:text-sm text-pink-600">3</span>
+          </div>
+          <button id="autotest-toggle-btn" onclick="toggleAutoTestPanel()" title="AI 자동 테스트 봇 열기"
+            class="btn-rpg bg-indigo-100 text-indigo-900 rounded-xl px-2 h-8 sm:h-9 flex items-center justify-center gap-1 font-jua text-xs">
+            <span>🤖</span><span class="hidden sm:inline">자동테스트</span>
+          </button>
+          <button id="sound-toggle-btn" onclick="toggleAudio()" title="소리 켜기/끄기"
+            class="btn-rpg bg-white rounded-xl w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-sm">
+            🔊
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Quest Banner -->
+      <div class="flex items-center justify-between gap-2">
+        <div id="quest-banner" onclick="openMenuModal('quests')"
+          class="pointer-events-auto cursor-pointer bg-amber-100/95 border-2 border-amber-800 rounded-xl px-3 py-1 shadow flex items-center gap-2 max-w-md">
+          <span class="text-xs font-jua bg-amber-500 text-white px-1.5 py-0.5 rounded">미션</span>
+          <span id="hud-quest-title" class="font-jua text-xs sm:text-sm text-amber-950 truncate">1. 마을 주변 잡초 5포기 뽑기 (0/5)</span>
+        </div>
+
+        <!-- Party Mini Strip -->
+        <div id="hud-party-strip" onclick="openMenuModal('party')"
+          class="pointer-events-auto cursor-pointer bg-white/90 border-2 border-amber-800 rounded-xl px-2 py-1 shadow flex items-center gap-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================
+       FULLSCREEN OVERWORLD GAME CANVAS
+       ========================================= -->
+  <main id="canvas-wrapper" class="fixed inset-0 w-full h-full z-0">
+    <canvas id="world-canvas" class="w-full h-full block"></canvas>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast-area" class="fixed top-28 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex flex-col items-center gap-1.5 w-11/12 max-w-xs"></div>
+
+  <!-- =========================================
+       AI AUTO-TEST & SELF-DIAGNOSTICS PANEL
+       ========================================= -->
+  <aside id="autotest-panel" class="fixed top-24 right-2 sm:right-3 z-50 hidden w-72 sm:w-80 pixel-panel rounded-2xl p-3 animate-pop">
+    <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center gap-1.5">
+        <span class="text-base">🤖</span>
+        <div>
+          <div class="font-jua text-sm text-indigo-950 leading-none">AI 자동 테스트 & 개선</div>
+          <div id="bot-version-label" class="text-[10px] font-bold text-purple-600 leading-tight">Beta v0.1.0 (기본 밸런스)</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <span id="bot-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">대기 중</span>
+        <button onclick="toggleAutoTestPanel()" class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">✕</button>
+      </div>
+    </div>
+
+    <!-- Control Buttons -->
+    <div class="grid grid-cols-2 gap-1.5 mb-1.5">
+      <button id="bot-run-btn" onclick="toggleAutoBotRun()"
+        class="btn-rpg bg-indigo-500 text-white rounded-xl py-1.5 px-2 font-jua text-xs">
+        ▶ 자동 탐험 시작
+      </button>
+      <button onclick="runQuickDiagnostics()"
+        class="btn-rpg bg-emerald-500 text-white rounded-xl py-1.5 px-2 font-jua text-xs">
+        ⚡ 빠른 전체 진단
+      </button>
+    </div>
+
+    <!-- Auto-Improve Controls -->
+    <div class="grid grid-cols-3 gap-1.5 mb-2">
+      <button onclick="runAutoImprove(false)"
+        class="col-span-2 btn-rpg bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl py-1.5 px-2 font-jua text-xs">
+        ✨ 테스트 결과 자동 개선
+      </button>
+      <button id="bot-autoimprove-btn" onclick="toggleAutoImproveMode()"
+        class="btn-rpg bg-amber-100 text-amber-900 rounded-xl py-1.5 px-1.5 font-jua text-[11px]">
+        자동: ON
+      </button>
+    </div>
+
+    <!-- Live Metrics Grid -->
+    <div class="grid grid-cols-3 gap-1 bg-amber-50/90 border border-amber-200 rounded-xl p-1.5 text-center mb-2">
+      <div>
+        <div class="text-[10px] text-slate-500">이동/풀</div>
+        <div id="bot-stat-explore" class="font-jua text-xs text-amber-900">0 / 0</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-slate-500">전투/영입</div>
+        <div id="bot-stat-battle" class="font-jua text-xs text-pink-700">0 / 0</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-slate-500">감지 에러</div>
+        <div id="bot-stat-errors" class="font-jua text-xs text-emerald-700">0건</div>
+      </div>
+    </div>
+
+    <!-- Applied Auto-Improve Patch Summary -->
+    <div class="bg-purple-50/90 border border-purple-200 rounded-xl p-2 mb-2">
+      <div class="flex items-center justify-between mb-1">
+        <span class="font-jua text-[11px] text-purple-900">🛠️ 자동 개선 패치 현황</span>
+        <button onclick="resetTuningDefaults()" class="text-[10px] font-bold text-slate-500 hover:text-rose-600 underline">기본값 복원</button>
+      </div>
+      <div id="bot-patch-box" class="text-[10px] text-purple-800 leading-snug space-y-0.5 max-h-16 overflow-y-auto nice-scroll">
+        <div>아직 적용된 자동 개선 패치가 없습니다.</div>
+      </div>
+    </div>
+
+    <!-- Live Diagnostic Log -->
+    <div id="bot-log-box" class="bg-slate-900 text-emerald-300 font-mono text-[10px] leading-snug rounded-xl p-2 h-24 overflow-y-auto nice-scroll space-y-1">
+      <div>[SYSTEM] 자가 테스트 & 자동 개선 봇 준비 완료.</div>
+      <div>[TIP] '자동 탐험 시작' 후 테스트 결과에 따라 게임이 스스로 개선됩니다.</div>
+    </div>
+  </aside>
+
+  <!-- =========================================
+       BOTTOM CONTROLS: D-PAD + ACTION + RPG MENU
+       ========================================= -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 px-3 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] pointer-events-none">
+    <div class="max-w-3xl mx-auto flex items-end justify-between gap-2">
+
+      <!-- Left: Touch D-Pad (for Mobile & Tablet) -->
+      <div class="pointer-events-auto grid grid-cols-3 gap-1 w-32 h-32 sm:w-36 sm:h-36">
+        <div></div>
+        <button onpointerdown="setPadDir('up', true)" onpointerup="setPadDir('up', false)" onpointerleave="setPadDir('up', false)"
+          class="btn-rpg bg-white/95 rounded-xl flex items-center justify-center font-jua text-lg text-amber-950">▲</button>
+        <div></div>
+        <button onpointerdown="setPadDir('left', true)" onpointerup="setPadDir('left', false)" onpointerleave="setPadDir('left', false)"
+          class="btn-rpg bg-white/95 rounded-xl flex items-center justify-center font-jua text-lg text-amber-950">◀</button>
+        <div class="bg-amber-200/70 border-2 border-amber-800/40 rounded-xl flex items-center justify-center text-xs font-jua text-amber-900">이동</div>
+        <button onpointerdown="setPadDir('right', true)" onpointerup="setPadDir('right', false)" onpointerleave="setPadDir('right', false)"
+          class="btn-rpg bg-white/95 rounded-xl flex items-center justify-center font-jua text-lg text-amber-950">▶</button>
+        <div></div>
+        <button onpointerdown="setPadDir('down', true)" onpointerup="setPadDir('down', false)" onpointerleave="setPadDir('down', false)"
+          class="btn-rpg bg-white/95 rounded-xl flex items-center justify-center font-jua text-lg text-amber-950">▼</button>
+        <div></div>
+      </div>
+
+      <!-- Center/Right: Action Button + RPG Menu Buttons -->
+      <div class="pointer-events-auto flex flex-col items-end gap-2">
+        <!-- Primary Interact / Weed Pull Button -->
+        <button id="btn-interact" onclick="triggerInteract()"
+          class="btn-rpg bg-gradient-to-b from-amber-300 to-amber-400 text-amber-950 rounded-2xl px-5 py-3 font-jua text-base sm:text-lg flex items-center gap-2">
+          <span>🌱</span>
+          <span id="btn-interact-label">조사 / 풀뽑기 (A)</span>
+        </button>
+
+        <!-- Menu Dock -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <button onclick="openMenuModal('party')" class="btn-rpg bg-pink-100 text-pink-900 rounded-xl px-2.5 py-2 font-jua text-xs sm:text-sm flex flex-col items-center">
+            <span>🐾</span><span>동료</span>
+          </button>
+          <button onclick="openMenuModal('dex')" class="btn-rpg bg-sky-100 text-sky-900 rounded-xl px-2.5 py-2 font-jua text-xs sm:text-sm flex flex-col items-center">
+            <span>📖</span><span>도감</span>
+          </button>
+          <button onclick="openMenuModal('quests')" class="btn-rpg bg-emerald-100 text-emerald-900 rounded-xl px-2.5 py-2 font-jua text-xs sm:text-sm flex flex-col items-center">
+            <span>📜</span><span>미션</span>
+          </button>
+          <button onclick="openMenuModal('bag')" class="btn-rpg bg-purple-100 text-purple-900 rounded-xl px-2.5 py-2 font-jua text-xs sm:text-sm flex flex-col items-center">
+            <span>🎒</span><span>장비/가방</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </footer>
+
+  <!-- =========================================
+       DIALOGUE BOX OVERLAY (NPC 대화 / 이벤트)
+       ========================================= -->
+  <div id="dialogue-overlay" class="fixed inset-0 z-30 bg-black/25 hidden items-end justify-center p-3 pb-8">
+    <div onclick="advanceDialogue()" class="pixel-panel rounded-3xl p-4 sm:p-5 w-full max-w-xl cursor-pointer animate-pop">
+      <div class="flex items-center gap-2.5 mb-2">
+        <span id="dlg-avatar" class="text-3xl bg-amber-100 rounded-2xl p-1.5 border-2 border-amber-700">🛡️</span>
+        <div>
+          <div id="dlg-speaker" class="font-jua text-base sm:text-lg text-amber-950">포셰트 갑옷씨</div>
+          <div id="dlg-role" class="text-[11px] font-bold text-pink-600">마을 안내원</div>
+        </div>
+      </div>
+      <p id="dlg-text" class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed min-h-[3.2rem]">
+        안녕 치이카와! 오늘도 풀뽑기 자격증 공부를 하러 나왔구나?
+      </p>
+      <div id="dlg-choices" class="mt-3 flex flex-wrap gap-2"></div>
+      <div id="dlg-next-hint" class="text-right font-jua text-xs text-amber-700 mt-1">터치하여 계속 ▶</div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       TURN-BASED POKEMON-STYLE BATTLE OVERLAY
+       ========================================= -->
+  <div id="battle-overlay" class="fixed inset-0 z-40 bg-gradient-to-b from-sky-200 via-emerald-100 to-amber-100 hidden flex-col justify-between p-3 sm:p-5">
+    <!-- Top: Enemy Status -->
+    <div class="max-w-xl w-full mx-auto flex justify-start">
+      <div class="pixel-panel rounded-2xl p-3 w-64 sm:w-72">
+        <div class="flex items-center justify-between">
+          <span id="btl-enemy-name" class="font-jua text-base sm:text-lg text-slate-900">야생 하치와레</span>
+          <span id="btl-enemy-lv" class="font-jua text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Lv.2</span>
+        </div>
+        <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden border border-slate-400 mt-1.5">
+          <div id="btl-enemy-hp-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%;"></div>
+        </div>
+        <div class="flex justify-between text-[11px] font-bold text-slate-600 mt-1">
+          <span id="btl-enemy-tag">친구가 될 수 있음!</span>
+          <span id="btl-enemy-hp-text">30/30</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Battle Arena Sprites -->
+    <div class="max-w-xl w-full mx-auto flex-1 relative flex items-center justify-between px-4 sm:px-10 my-2">
+      <!-- Player Character -->
+      <div class="flex flex-col items-center mt-16">
+        <div id="btl-player-sprite" class="text-6xl sm:text-7xl battle-idle drop-shadow-md">🐹</div>
+        <div class="w-24 h-4 bg-emerald-700/25 rounded-full -mt-1"></div>
+      </div>
+
+      <!-- Enemy Character / Monster -->
+      <div class="flex flex-col items-center mb-16">
+        <div id="btl-enemy-sprite" class="text-6xl sm:text-7xl battle-idle drop-shadow-md">🐱</div>
+        <div class="w-24 h-4 bg-emerald-700/25 rounded-full -mt-1"></div>
+      </div>
+    </div>
+
+    <!-- Bottom: Player Status + Battle Log + 4 Command Buttons -->
+    <div class="max-w-xl w-full mx-auto flex flex-col gap-2">
+      <!-- Player HP Card -->
+      <div class="flex justify-end">
+        <div class="pixel-panel rounded-2xl p-3 w-64 sm:w-72">
+          <div class="flex items-center justify-between">
+            <span id="btl-player-name" class="font-jua text-base sm:text-lg text-amber-950">치이카와</span>
+            <span id="btl-player-lv" class="font-jua text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Lv.1</span>
+          </div>
+          <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden border border-slate-400 mt-1.5">
+            <div id="btl-player-hp-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+          <div class="flex justify-between text-[11px] font-bold text-slate-600 mt-1">
+            <span id="btl-weapon-name">🔱 분홍 사스마타</span>
+            <span id="btl-player-hp-text">35/35</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Battle Message & Actions -->
+      <div class="pixel-panel rounded-3xl p-3.5">
+        <div id="btl-log" class="font-jua text-sm sm:text-base text-slate-800 min-h-[2.6rem] mb-2.5">
+          수풀 속에서 야생 하치와레가 나타났다!
+        </div>
+        <div id="btl-actions" class="grid grid-cols-2 gap-2">
+          <button onclick="battleAction('attack')" class="btn-rpg bg-rose-400 text-white rounded-2xl py-2.5 px-3 font-jua text-sm sm:text-base">
+            🔱 사스마타 찌르기
+          </button>
+          <button onclick="battleAction('skill')" class="btn-rpg bg-amber-400 text-amber-950 rounded-2xl py-2.5 px-3 font-jua text-sm sm:text-base">
+            📣 이야하~! 응원
+          </button>
+          <button id="btl-btn-recruit" onclick="battleAction('recruit')" class="btn-rpg bg-pink-400 text-white rounded-2xl py-2.5 px-3 font-jua text-sm sm:text-base">
+            🍮 푸딩 건네기 (영입)
+          </button>
+          <button onclick="battleAction('run')" class="btn-rpg bg-slate-200 text-slate-700 rounded-2xl py-2.5 px-3 font-jua text-sm sm:text-base">
+            💨 후다닥 도망치기
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       RPG MENU MODAL (동료 / 도감 / 미션 / 가방)
+       ========================================= -->
+  <div id="menu-modal" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs hidden items-center justify-center p-3">
+    <div class="pixel-panel rounded-3xl p-4 sm:p-5 w-full max-w-lg max-h-[85vh] flex flex-col animate-pop">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 id="menu-modal-title" class="font-jua text-xl text-amber-950">🐾 내 탐험 동료</h2>
+        <div class="flex items-center gap-1.5">
+          <button onclick="resetBetaSave()" title="베타 세이브 초기화" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 font-jua text-xs">초기화</button>
+          <button onclick="closeMenuModal()" class="w-8 h-8 rounded-full bg-slate-200 font-bold text-slate-700">✕</button>
+        </div>
+      </div>
+
+      <!-- Sub-tabs -->
+      <div class="grid grid-cols-4 gap-1 bg-amber-100/80 p-1 rounded-2xl mb-3">
+        <button id="mtab-party" onclick="switchMenuTab('party')" class="py-1.5 rounded-xl font-jua text-xs bg-white text-amber-950 shadow-sm">🐾 동료</button>
+        <button id="mtab-dex" onclick="switchMenuTab('dex')" class="py-1.5 rounded-xl font-jua text-xs text-amber-800">📖 도감</button>
+        <button id="mtab-quests" onclick="switchMenuTab('quests')" class="py-1.5 rounded-xl font-jua text-xs text-amber-800">📜 미션</button>
+        <button id="mtab-bag" onclick="switchMenuTab('bag')" class="py-1.5 rounded-xl font-jua text-xs text-amber-800">🎒 장비/가방</button>
+      </div>
+
+      <div id="menu-modal-body" class="flex-1 overflow-y-auto nice-scroll pr-1">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================
+       GAME ENGINE JAVASCRIPT (BETA v0.2)
+       ========================================= -->
+  <script>
+    const SAVE_KEY = 'chiikawa_adventure_beta_v2';
+
+    /* -----------------------------------------
+       1. Character Encyclopedia, Items & Quests Data
+       ----------------------------------------- */
+    const SPECIES_DB = [
+      { id: 'chiikawa',  name: '치이카와', emoji: '🐹', role: '주인공 · 풀뽑기 견습생', baseHp: 36, atk: 9,  skillName: '으앙 눈물 파워', desc: '조금 겁이 많지만 친구를 위해서라면 용기를 내어 사스마타를 휘두른다.' },
+      { id: 'hachiware', name: '하치와레', emoji: '🐱', role: '다정한 길잡이',         baseHp: 38, atk: 11, skillName: '동굴 노래 응원', desc: '동굴에서 살며 밝고 긍정적이다. 위기 상황에서도 "어떻게든 되겠지!"라고 외친다.' },
+      { id: 'usagi',     name: '우사기',   emoji: '🐰', role: '자유분방한 베테랑',     baseHp: 42, atk: 14, skillName: '우라~ 폭발 돌진', desc: '"우라!", "야하!" 기합과 함께 엄청난 전투력을 발휘하는 토벌 고수.' },
+      { id: 'kurimanju', name: '쿠리만쥬', emoji: '🌰', role: '미식가 선배',           baseHp: 40, atk: 10, skillName: '크으~ 한잔의 기백', desc: '맛있는 안주와 음료를 즐기는 멋쟁이 선배. 가끔 간식을 나눠준다.' },
+      { id: 'momonga',   name: '모몽가',   emoji: '🐿️', role: '애교쟁이 날다람쥐',     baseHp: 35, atk: 12, skillName: '칭찬해줘! 애교공격', desc: '복슬복슬한 꼬리를 흔들며 모두에게 귀여움 받기를 요구한다.' },
+      { id: 'shisa',     name: '시사',     emoji: '🦁', role: '낭로 라멘 견습생',      baseHp: 44, atk: 13, skillName: '마늘듬뿍 라멘 스매시', desc: '열심히 일하는 성실한 견습생. 낭로 라멘집에서 일하며 자격증을 딴다.' },
+      { id: 'kani',      name: '카니',     emoji: '🦀', role: '헌책방 주인장',         baseHp: 37, atk: 11, skillName: '보물 책장 방어', desc: '모몽가에게 게 머리띠를 선물받은 다정한 헌책방 친구.' },
+      { id: 'rakko',     name: '랏코',     emoji: '🦦', role: '토벌 랭킹 1위 스승',    baseHp: 52, atk: 18, skillName: '일섬! 토벌 검기', desc: '단 것을 아주 좋아하는 토벌 랭킹 1위 달인. 치이카와들의 동경의 대상.' }
+    ];
+
+    /* -----------------------------------------
+       1-B. Authentic Chiikawa Character Art Generator (SVG + Canvas Sprite)
+       ----------------------------------------- */
+    function getCharSVG(id, sizeClass = 'w-12 h-12') {
+      const stroke = '#483428';
+      let bodyFill = '#FFFFFF';
+      let bodyShade = '#F7EFF2';
+      let extraBack = '';
+      let extraHead = '';
+      let extraFace = '';
+      let extraBottom = '';
+      let eyeRx = 5.4, eyeRy = 6.2;
+
+      if (id === 'chiikawa') {
+        extraBack = `
+          <ellipse cx="29" cy="23" rx="9.5" ry="10.5" transform="rotate(-14 29 23)" fill="#FFFFFF" stroke="${stroke}" stroke-width="3.1"/>
+          <ellipse cx="30" cy="24" rx="4.5" ry="5.5" transform="rotate(-14 30 24)" fill="#FFE4EC"/>
+          <ellipse cx="71" cy="23" rx="9.5" ry="10.5" transform="rotate(14 71 23)" fill="#FFFFFF" stroke="${stroke}" stroke-width="3.1"/>
+          <ellipse cx="70" cy="24" rx="4.5" ry="5.5" transform="rotate(14 70 24)" fill="#FFE4EC"/>
+        `;
+        extraFace = `
+          <path d="M32,39 Q37,36.5 42,39" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round"/>
+          <path d="M58,39 Q63,36.5 68,39" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round"/>
+        `;
+      } else if (id === 'hachiware') {
+        bodyShade = '#EDF4FA';
+        extraBack = `
+          <path d="M21,37 Q22,18 28,12 Q35,17 43,27 Z" fill="#6C95B5" stroke="${stroke}" stroke-width="3.1" stroke-linejoin="round"/>
+          <path d="M79,37 Q78,18 72,12 Q65,17 57,27 Z" fill="#6C95B5" stroke="${stroke}" stroke-width="3.1" stroke-linejoin="round"/>
+          <path d="M76,75 Q93,68 89,53" fill="none" stroke="#6C95B5" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M76,75 Q93,68 89,53" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+        `;
+        extraHead = `
+          <path d="M22,42 C24,22 76,22 78,42 Q63,40 50,29 Q37,40 22,42 Z" fill="#6C95B5" stroke="${stroke}" stroke-width="2.5" stroke-linejoin="round"/>
+        `;
+        extraFace = `
+          <path d="M32,39 Q37,36.5 42,39" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round"/>
+          <path d="M58,39 Q63,36.5 68,39" fill="none" stroke="${stroke}" stroke-width="2.1" stroke-linecap="round"/>
+        `;
+      } else if (id === 'usagi') {
+        bodyFill = '#FFF3CC';
+        bodyShade = '#F7E3A8';
+        extraBack = `
+          <rect x="31" y="4" width="13" height="35" rx="6.5" fill="#FFF3CC" stroke="${stroke}" stroke-width="3.1"/>
+          <rect x="34.5" y="9" width="6" height="23" rx="3" fill="#F9B8C4"/>
+          <rect x="56" y="4" width="13" height="35" rx="6.5" fill="#FFF3CC" stroke="${stroke}" stroke-width="3.1"/>
+          <rect x="59.5" y="9" width="6" height="23" rx="3" fill="#F9B8C4"/>
+        `;
+        extraFace = `
+          <path d="M32,41 Q38,36.5 44,41" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M56,41 Q62,36.5 68,41" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+        `;
+      } else if (id === 'kurimanju') {
+        bodyFill = '#F6E2BE';
+        bodyShade = '#E8CFA4';
+        extraBack = `
+          <circle cx="25" cy="31" r="8" fill="#F6E2BE" stroke="${stroke}" stroke-width="3"/>
+          <circle cx="75" cy="31" r="8" fill="#F6E2BE" stroke="${stroke}" stroke-width="3"/>
+        `;
+        extraHead = `
+          <path d="M21,42 C23,20 77,20 79,42 Q50,46 21,42 Z" fill="#8C5D42" stroke="${stroke}" stroke-width="2.8"/>
+        `;
+      } else if (id === 'momonga') {
+        eyeRx = 5.8; eyeRy = 4.9;
+        extraBack = `
+          <path d="M72,76 C97,76 99,33 76,29 C64,27 62,46 72,54" fill="#CBE8F6" stroke="${stroke}" stroke-width="3.1"/>
+          <ellipse cx="27" cy="26" rx="11" ry="12.5" transform="rotate(-22 27 26)" fill="#FFFFFF" stroke="${stroke}" stroke-width="3.1"/>
+          <ellipse cx="28" cy="27" rx="6" ry="7.2" transform="rotate(-22 28 27)" fill="#B8DDF0"/>
+          <ellipse cx="73" cy="26" rx="11" ry="12.5" transform="rotate(22 73 26)" fill="#FFFFFF" stroke="${stroke}" stroke-width="3.1"/>
+          <ellipse cx="72" cy="27" rx="6" ry="7.2" transform="rotate(22 72 27)" fill="#B8DDF0"/>
+        `;
+        extraFace = `<ellipse cx="50" cy="54" rx="3" ry="2.2" fill="#8CC8E8"/>`;
+      } else if (id === 'shisa') {
+        bodyFill = '#FFF9EC';
+        bodyShade = '#F5E7CC';
+        extraBack = `
+          <g fill="#E89652" stroke="${stroke}" stroke-width="2.9">
+            <circle cx="50" cy="18" r="12"/><circle cx="30" cy="24" r="12"/><circle cx="70" cy="24" r="12"/>
+            <circle cx="20" cy="44" r="12"/><circle cx="80" cy="44" r="12"/>
+            <circle cx="22" cy="64" r="11"/><circle cx="78" cy="64" r="11"/>
+          </g>
+        `;
+        extraFace = `
+          <rect x="31" y="38" width="14" height="5.5" rx="2.7" transform="rotate(-10 38 40)" fill="#E89652" stroke="${stroke}" stroke-width="1.8"/>
+          <rect x="55" y="38" width="14" height="5.5" rx="2.7" transform="rotate(10 62 40)" fill="#E89652" stroke="${stroke}" stroke-width="1.8"/>
+        `;
+      } else if (id === 'kani') {
+        bodyFill = '#F9C6CF';
+        bodyShade = '#F2AEBB';
+        extraBack = `
+          <circle cx="28" cy="21" r="12" fill="#F9C6CF" stroke="${stroke}" stroke-width="3.1"/>
+          <path d="M28,11 L32,19 L25,19 Z" fill="#FFFFFF"/>
+          <circle cx="72" cy="21" r="12" fill="#F9C6CF" stroke="${stroke}" stroke-width="3.1"/>
+          <path d="M72,11 L68,19 L75,19 Z" fill="#FFFFFF"/>
+        `;
+        extraHead = `
+          <ellipse cx="50" cy="54" rx="26" ry="21" fill="#FFFFFF" stroke="${stroke}" stroke-width="2.6"/>
+        `;
+        extraBottom = `
+          <circle cx="50" cy="80" r="2.6" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.6"/>
+          <circle cx="50" cy="87" r="2.6" fill="#FFFFFF" stroke="${stroke}" stroke-width="1.6"/>
+        `;
+      } else if (id === 'rakko') {
+        bodyFill = '#F2D8B3';
+        bodyShade = '#E4C396';
+        extraBack = `
+          <circle cx="26" cy="26" r="9.5" fill="#F2D8B3" stroke="${stroke}" stroke-width="3.1"/>
+          <circle cx="74" cy="26" r="9.5" fill="#F2D8B3" stroke="${stroke}" stroke-width="3.1"/>
+        `;
+        extraFace = `
+          <polygon points="35,34 38,40 44,41 39,45 40,51 35,47 30,51 31,45 26,41 32,40" fill="#E89D8B" stroke="${stroke}" stroke-width="1.6"/>
+        `;
+        extraBottom = `
+          <path d="M24,74 Q50,82 76,74 L74,83 Q50,90 26,83 Z" fill="#FFFFFF" stroke="${stroke}" stroke-width="2.6"/>
+          <path d="M68,78 L78,89 L70,92 L63,81 Z" fill="#FFFFFF" stroke="${stroke}" stroke-width="2.4"/>
+        `;
+      } else if (id === 'armor_guy' || id === 'ramen_master') {
+        const armorColor = id === 'ramen_master' ? '#5C6B73' : '#94A3B8';
+        return `
+          <svg viewBox="0 0 100 100" class="${sizeClass} inline-block overflow-visible">
+            <rect x="26" y="18" width="48" height="58" rx="18" fill="${armorColor}" stroke="${stroke}" stroke-width="3.5"/>
+            <rect x="33" y="34" width="34" height="10" rx="4" fill="#1E293B"/>
+            <circle cx="42" cy="39" r="2.5" fill="#FACC15"/>
+            <circle cx="58" cy="39" r="2.5" fill="#FACC15"/>
+            <path d="M38,18 L50,8 L62,18" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+            ${id === 'ramen_master'
+              ? `<rect x="28" y="22" width="44" height="7" rx="3" fill="#FFFFFF" stroke="${stroke}" stroke-width="2"/><text x="50" y="66" text-anchor="middle" font-size="14" font-weight="bold" fill="#FDE047">郎</text>`
+              : `<rect x="34" y="54" width="32" height="14" rx="5" fill="#F9A8D4" stroke="${stroke}" stroke-width="2"/>`}
+          </svg>`;
+      } else {
+        // Monsters (chimera, bug_enemy, goblin)
+        const mColor = id === 'goblin' ? '#86EFAC' : id === 'bug_enemy' ? '#A78BFA' : '#FDA4AF';
+        return `
+          <svg viewBox="0 0 100 100" class="${sizeClass} inline-block overflow-visible">
+            <polygon points="24,34 16,12 38,24" fill="#FDE047" stroke="${stroke}" stroke-width="3"/>
+            <polygon points="76,34 84,12 62,24" fill="#FDE047" stroke="${stroke}" stroke-width="3"/>
+            <ellipse cx="50" cy="54" rx="34" ry="32" fill="${mColor}" stroke="${stroke}" stroke-width="3.5"/>
+            <circle cx="37" cy="48" r="6" fill="#EF4444" stroke="${stroke}" stroke-width="2.5"/>
+            <circle cx="63" cy="48" r="6" fill="#EF4444" stroke="${stroke}" stroke-width="2.5"/>
+            <path d="M34,66 L42,60 L50,67 L58,60 L66,66" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-linejoin="round"/>
+          </svg>`;
+      }
+
+      const uid = `${id}_${Math.random().toString(36).slice(2, 7)}`;
+
+      return `
+        <svg viewBox="0 0 100 100" class="${sizeClass} inline-block overflow-visible">
+          <defs>
+            <radialGradient id="cheek_${uid}" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FF8DA8" stop-opacity="0.88"/>
+              <stop offset="65%" stop-color="#FFA8BE" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#FFC2D1" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          ${extraBack}
+          <!-- Stubby Chibi Feet -->
+          <ellipse cx="38" cy="89.5" rx="7.2" ry="4.8" fill="${bodyFill}" stroke="${stroke}" stroke-width="3"/>
+          <ellipse cx="62" cy="89.5" rx="7.2" ry="4.8" fill="${bodyFill}" stroke="${stroke}" stroke-width="3"/>
+          <!-- Soft Chubby Head-to-Body Silhouette -->
+          <path d="M23,48 C23,23 77,23 77,48 C81,68 78,88 50,88 C22,88 19,68 23,48 Z"
+            fill="${bodyFill}" stroke="${stroke}" stroke-width="3.2" stroke-linejoin="round"/>
+          <!-- Subtle Belly Shading for 3D Softness -->
+          <path d="M26,77 Q50,86 74,77 Q71,86.5 50,86.5 Q29,86.5 26,77 Z" fill="${bodyShade}" opacity="0.85"/>
+          <!-- Natural Rounded Arms -->
+          <path d="M22,58 C13,60 13,71 22,70" fill="${bodyFill}" stroke="${stroke}" stroke-width="3.1" stroke-linecap="round"/>
+          <path d="M78,58 C87,60 87,71 78,70" fill="${bodyFill}" stroke="${stroke}" stroke-width="3.1" stroke-linecap="round"/>
+          ${extraHead}
+          ${extraFace}
+          <!-- Expressive Sparkling Eyes -->
+          <ellipse cx="37" cy="50.5" rx="${eyeRx}" ry="${eyeRy}" fill="${stroke}"/>
+          <ellipse cx="35.1" cy="48.2" rx="2.3" ry="2.6" fill="#FFFFFF"/>
+          <circle cx="38.9" cy="52.8" r="1.2" fill="#FFFFFF"/>
+          <ellipse cx="63" cy="50.5" rx="${eyeRx}" ry="${eyeRy}" fill="${stroke}"/>
+          <ellipse cx="61.1" cy="48.2" rx="2.3" ry="2.6" fill="#FFFFFF"/>
+          <circle cx="64.9" cy="52.8" r="1.2" fill="#FFFFFF"/>
+          <!-- Soft Radial Blush Cheeks -->
+          <ellipse cx="26.5" cy="58.5" rx="9" ry="6" fill="url(#cheek_${uid})"/>
+          <line x1="24" y1="60.2" x2="26" y2="57.2" stroke="#E06D88" stroke-width="1.3" stroke-linecap="round"/>
+          <line x1="27" y1="60.2" x2="29" y2="57.2" stroke="#E06D88" stroke-width="1.3" stroke-linecap="round"/>
+          <ellipse cx="73.5" cy="58.5" rx="9" ry="6" fill="url(#cheek_${uid})"/>
+          <line x1="71" y1="60.2" x2="73" y2="57.2" stroke="#E06D88" stroke-width="1.3" stroke-linecap="round"/>
+          <line x1="74" y1="60.2" x2="76" y2="57.2" stroke="#E06D88" stroke-width="1.3" stroke-linecap="round"/>
+          <!-- Cute ω Mouth & Smiling Tongue -->
+          <path d="M43.5,59.5 Q46.8,63.5 50,59.5 Q53.2,63.5 56.5,59.5" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M47,61.8 Q50,68.2 53,61.8 Z" fill="#FF8FA3" stroke="${stroke}" stroke-width="1.5" stroke-linejoin="round"/>
+          ${extraBottom}
+        </svg>`;
+    }
+
+    const overworldSpriteCache = {};
+    function getOverworldSpriteImage(id) {
+      if (overworldSpriteCache[id]) return overworldSpriteCache[id];
+      const svgStr = getCharSVG(id, '').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ');
+      const img = new Image();
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+      overworldSpriteCache[id] = img;
+      return img;
+    }
+
+    const WILD_MONSTERS = [
+      { id: 'chimera',    name: '수상한 키메라', emoji: '👾', hp: 28, atk: 7,  exp: 18, coin: 25, isRecruitable: false, zone: 'meadow' },
+      { id: 'bug_enemy',  name: '거대 딱정괴이', emoji: '🪲', hp: 38, atk: 10, exp: 26, coin: 40, isRecruitable: false, zone: 'forest' },
+      { id: 'goblin',     name: '성지 대장 고블린', emoji: '👹', hp: 56, atk: 14, exp: 45, coin: 75, isRecruitable: false, zone: 'sanctuary' }
+    ];
+
+    // Collectible Stat-Boosting Equipment & Relics
+    const ITEMS_DB = [
+      { id: 'pink_ribbon',   name: '핑크 행운 리본',   emoji: '🎀', atk: 1, hp: 8,  def: 0, catchBonus: 0.10, desc: '착용 시 최대 HP +8, 공격력 +1, 친구 영입 확률 +10%' },
+      { id: 'iron_sasumata', name: '튼튼한 사스마타',  emoji: '🔱', atk: 5, hp: 0,  def: 1, catchBonus: 0.00, desc: '착용 시 공격력 +5, 방어력 +1 (토벌 숲길 필수 장비)' },
+      { id: 'bear_pochette', name: '곰돌이 포셰트',    emoji: '🧸', atk: 1, hp: 14, def: 2, catchBonus: 0.05, desc: '착용 시 최대 HP +14, 방어력 +2, 공격력 +1' },
+      { id: 'garlic_charm',  name: '마늘 듬뿍 부적',   emoji: '🧄', atk: 6, hp: 6,  def: 1, catchBonus: 0.00, desc: '낭로 라멘의 기운! 공격력 +6, 최대 HP +6, 방어력 +1' },
+      { id: 'gold_sasumata', name: '황금 사스마타',    emoji: '⚡', atk: 9, hp: 4,  def: 1, catchBonus: 0.00, desc: '전설의 토벌 무기! 공격력 +9, 최대 HP +4, 방어력 +1' },
+      { id: 'rakko_scarf',   name: '랏코의 토벌 스카프', emoji: '🧣', atk: 7, hp: 20, def: 3, catchBonus: 0.12, desc: '랭킹 1위의 증표! 공격력 +7, 최대 HP +20, 방어력 +3, 영입 +12%' }
+    ];
+
+    // Building-based Quests (Accept & Complete inside Buildings!)
+    const QUESTS_DB = [
+      {
+        id: 'q_weeds', stage: 1, giverNpc: 'armor_guy', locationName: '1단계 포셰트 길드(실내)',
+        title: '1. 마을 잡초 4포기 뽑기',
+        desc: '1단계 풀뽑기 마을의 잡초(🌱)를 4포기 뽑아 포셰트 길드 안의 갑옷씨에게 보고하자!',
+        target: 4, stat: 'weedsPulled', rewardCoins: 70, rewardSnacks: 2, rewardItem: 'bear_pochette'
+      },
+      {
+        id: 'q_recruit', stage: 1, giverNpc: 'armor_guy', locationName: '1단계 포셰트 길드(실내)',
+        title: '2. 야생 치이카와 친구 1명 영입',
+        desc: '풀숲에서 야생 친구를 만나 [푸딩 건네기]로 동료 2명 이상을 만들자!',
+        target: 2, stat: 'partyCount', rewardCoins: 100, rewardSnacks: 2, rewardItem: null
+      },
+      {
+        id: 'q_hunt', stage: 2, giverNpc: 'ramen_master', locationName: '2단계 라멘 낭로(실내)',
+        title: '3. 숲길 괴이 2마리 토벌하기',
+        desc: '2단계 토벌 숲길의 어두운 풀숲에서 괴이를 2마리 토벌하고 라멘 낭로 안으로 보고하자!',
+        target: 2, stat: 'monstersDefeated', rewardCoins: 160, rewardSnacks: 3, rewardItem: 'garlic_charm'
+      },
+      {
+        id: 'q_dex', stage: 3, giverNpc: 'rakko_master', locationName: '3단계 랏코 수련도장(실내)',
+        title: '4. 치이카와 도감 4종 달성',
+        desc: '3단계 별빛 성지까지 탐험하며 친구 4명 이상을 도감에 등록하자!',
+        target: 4, stat: 'dexCount', rewardCoins: 300, rewardSnacks: 5, rewardItem: 'rakko_scarf'
+      }
+    ];
+
+    /* -----------------------------------------
+       2. Persistent Player & World State
+       ----------------------------------------- */
+    let state = {
+      mapId: 'stage1_village',
+      px: 6,
+      py: 7,
+      facing: 'down',
+      coins: 120,
+      snacks: 3,
+      potions: 2,
+      rank: '초보 풀뽑기 5급',
+      party: [
+        { uid: 1, speciesId: 'chiikawa', level: 1, exp: 0, hp: 36, maxHp: 36 }
+      ],
+      dex: ['chiikawa'],
+      ownedItems: [],
+      equippedItems: [],
+      openedChests: [],
+      acceptedQuests: [],
+      stats: {
+        weedsPulled: 0,
+        monstersDefeated: 0,
+        partyCount: 1,
+        dexCount: 1
+      },
+      tuning: {
+        patchVersion: 0,
+        encounterRate: 0.24,
+        recruitBonus: 0,
+        weedRespawnMs: 14000,
+        enemyAtkMult: 1.0,
+        weedCoinBonus: 0,
+        appliedPatches: []
+      },
+      claimedQuests: [],
+      muted: false
+    };
+
+    function getPartyBonuses() {
+      const b = { atk: 0, hp: 0, def: 0, catchBonus: 0 };
+      (state.equippedItems || []).forEach(id => {
+        const it = ITEMS_DB.find(x => x.id === id);
+        if (it) {
+          b.atk += it.atk;
+          b.hp += it.hp;
+          b.def += it.def;
+          b.catchBonus += it.catchBonus;
+        }
+      });
+      return b;
+    }
+
+    function getMemberEffectiveMaxHp(member) {
+      return member.maxHp + getPartyBonuses().hp;
+    }
+
+    function grantItem(itemId, silent = false) {
+      const item = ITEMS_DB.find(x => x.id === itemId);
+      if (!item) return false;
+      if (state.ownedItems.includes(itemId)) return false;
+      state.ownedItems.push(itemId);
+      if (!state.equippedItems.includes(itemId)) {
+        state.equippedItems.push(itemId);
+        // Heal bonus HP immediately when newly equipped
+        state.party.forEach(p => { p.hp = Math.min(getMemberEffectiveMaxHp(p), p.hp + item.hp); });
+      }
+      writeSave();
+      if (!silent) {
+        Sound.fanfare();
+        showToast(`🎁 [${item.emoji} ${item.name}] 획득 & 자동 장착!`);
+      }
+      return true;
+    }
+
+    function toggleEquipItem(itemId) {
+      if (!state.ownedItems.includes(itemId)) return;
+      const idx = state.equippedItems.indexOf(itemId);
+      if (idx >= 0) {
+        state.equippedItems.splice(idx, 1);
+      } else {
+        state.equippedItems.push(itemId);
+      }
+      state.party.forEach(p => {
+        const effMax = getMemberEffectiveMaxHp(p);
+        if (p.hp > effMax) p.hp = effMax;
+      });
+      Sound.weed();
+      writeSave();
+      switchMenuTab('bag');
+    }
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            ...state,
+            ...parsed,
+            ownedItems: Array.isArray(parsed.ownedItems) ? parsed.ownedItems : [],
+            equippedItems: Array.isArray(parsed.equippedItems) ? parsed.equippedItems : [],
+            openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
+            acceptedQuests: Array.isArray(parsed.acceptedQuests) ? parsed.acceptedQuests : [],
+            stats: { ...state.stats, ...(parsed.stats || {}) },
+            tuning: { ...state.tuning, ...(parsed.tuning || {}) }
+          };
+        }
+      } catch (e) {}
+      if (!MAPS[state.mapId]) {
+        state.mapId = 'stage1_village';
+        state.px = 6; state.py = 7;
+      }
+      Sound.muted = !!state.muted;
+    }
+
+    function writeSave() {
+      state.stats.partyCount = state.party.length;
+      state.stats.dexCount = state.dex.length;
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+      updateTopHUD();
+    }
+
+    /* -----------------------------------------
+       4. Multi-Stage Overworld & Building Interior Maps
+       Tile Legend:
+       0: Meadow Grass, 1: Dirt Path, 2: Tree/Wall,
+       3: Meadow Encounter Grass, 4: Water Pond,
+       5: House/Building Roof, 6: Deep Forest Encounter Grass,
+       7: Building Door (Enter), 8: Stage Portal Warp,
+       9: Indoor Exit Mat, 10: Indoor Wood Floor,
+       11: Indoor Wall, 12: Indoor Counter/Furniture
+       ----------------------------------------- */
+    const TILE_SIZE = 44;
+
+    const MAPS = {
+      stage1_village: {
+        id: 'stage1_village',
+        name: '1단계: 풀뽑기 마을',
+        icon: '🏡',
+        isIndoor: false,
+        zoneType: 'meadow',
+        bgColor: '#C8ECC7',
+        grid: [
+          [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+          [2,5,5,5,5,0,0,3,3,3,0,0,4,4,4,0,0,2],
+          [2,5,5,5,5,0,0,3,3,3,0,0,4,4,4,0,0,2],
+          [2,5,5,7,5,0,0,0,0,0,0,0,0,0,0,0,0,2],
+          [2,0,0,1,0,0,0,0,1,0,0,3,3,3,0,0,0,2],
+          [2,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,2],
+          [2,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,8,2],
+          [2,0,1,0,3,3,1,0,0,0,3,3,3,0,0,0,0,2],
+          [2,0,1,0,3,3,1,0,0,0,3,3,3,0,4,4,0,2],
+          [2,0,1,1,1,1,1,1,1,0,0,0,0,0,4,4,0,2],
+          [2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],
+          [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        ],
+        portals: [
+          { x: 3, y: 3, targetMap: 'interior_guild', tx: 5, ty: 6, label: '길드 입구' },
+          { x: 16, y: 5, targetMap: 'stage2_forest', tx: 2, ty: 5, label: '2단계 숲길 →' },
+          { x: 16, y: 6, targetMap: 'stage2_forest', tx: 2, ty: 6, label: '2단계 숲길 →' }
+        ],
+        npcs: [
+          {
+            id: 'usagi_npc', x: 5, y: 4, emoji: '🐰', name: '우사기', role: '마을 선배',
+            lines: [
+              '우라~!! 야하!! (왼쪽 포셰트 길드 문(🚪)으로 들어가면 갑옷씨에게 첫 퀘스트를 받을 수 있다!)',
+              '동쪽 관문(➡️)을 넘으면 2단계 토벌 숲길로 갈 수 있으니 보물상자(🎁)도 꼭 챙겨!'
+            ],
+            actionType: 'gift_snack'
+          },
+          {
+            id: 'sign_stage1', x: 14, y: 4, emoji: '🪧', name: '2단계 이정표', role: '안내판',
+            lines: ['▶ 동쪽: 2단계 신비한 토벌 숲길 (라멘 낭로 건물 및 강한 괴이 출현)'],
+            actionType: null
+          }
+        ],
+        weeds: [[7,4],[9,4],[4,6],[8,7],[9,8],[13,7],[12,9],[5,10]],
+        chests: [
+          { id: 'chest_s1_ribbon', x: 15, y: 2, itemId: 'pink_ribbon', coins: 20 }
+        ]
+      },
+
+      interior_guild: {
+        id: 'interior_guild',
+        name: '🏠 포셰트 길드 (1단계 실내)',
+        icon: '🏠',
+        isIndoor: true,
+        zoneType: 'indoor',
+        bgColor: '#F3DFC1',
+        grid: [
+          [11,11,11,11,11,11,11,11,11,11,11],
+          [11,10,10,12,12,12,12,12,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,12,10,10,10,10,10,12,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,11,11,11,11,9,11,11,11,11,11]
+        ],
+        portals: [
+          { x: 5, y: 7, targetMap: 'stage1_village', tx: 3, ty: 4, label: '밖으로 나가기' }
+        ],
+        npcs: [
+          {
+            id: 'armor_guy', x: 5, y: 2, emoji: '🛡️', name: '포셰트 갑옷씨', role: '1단계 퀘스트 길드장',
+            lines: [
+              '어서 와 치이카와! 이곳은 풀뽑기와 동료 영입 퀘스트를 받는 포셰트 길드란다.',
+              '마을에서 잡초를 뽑고 친구를 사귀어 돌아오면 곰돌이 포셰트 장비와 보상을 줄게!'
+            ],
+            actionType: 'guild_quest_hub'
+          }
+        ],
+        weeds: [],
+        chests: [
+          { id: 'chest_guild_sasumata', x: 9, y: 2, itemId: 'iron_sasumata', coins: 15 }
+        ]
+      },
+
+      stage2_forest: {
+        id: 'stage2_forest',
+        name: '2단계: 신비한 토벌 숲길',
+        icon: '🌲',
+        isIndoor: false,
+        zoneType: 'forest',
+        bgColor: '#A7D8A8',
+        grid: [
+          [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+          [2,6,6,6,0,0,5,5,5,5,0,0,6,6,6,6,0,2],
+          [2,6,6,6,0,0,5,5,5,5,0,0,6,6,6,6,0,2],
+          [2,0,0,0,0,0,5,5,7,5,0,0,0,0,0,0,0,2],
+          [2,0,0,0,0,0,0,0,1,0,0,0,4,4,0,0,0,2],
+          [2,8,1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,2],
+          [2,8,1,0,0,0,0,0,1,0,0,0,4,4,0,0,8,2],
+          [2,0,0,0,6,6,6,0,1,0,6,6,6,0,0,0,0,2],
+          [2,0,0,0,6,6,6,0,1,0,6,6,6,0,0,0,0,2],
+          [2,0,4,4,0,0,0,0,1,1,1,0,0,0,6,6,0,2],
+          [2,0,4,4,0,0,0,0,0,0,0,0,0,0,6,6,0,2],
+          [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        ],
+        portals: [
+          { x: 1, y: 5, targetMap: 'stage1_village', tx: 15, ty: 5, label: '← 1단계 마을' },
+          { x: 1, y: 6, targetMap: 'stage1_village', tx: 15, ty: 6, label: '← 1단계 마을' },
+          { x: 8, y: 3, targetMap: 'interior_ramen', tx: 5, ty: 6, label: '라멘 낭로 입구' },
+          { x: 16, y: 5, targetMap: 'stage3_sanctuary', tx: 2, ty: 5, label: '3단계 성지 →', reqQuest: 'q_hunt' },
+          { x: 16, y: 6, targetMap: 'stage3_sanctuary', tx: 2, ty: 6, label: '3단계 성지 →', reqQuest: 'q_hunt' }
+        ],
+        npcs: [
+          {
+            id: 'shisa', x: 10, y: 4, emoji: '🦁', name: '견습생 시사', role: '라멘 낭로 안내',
+            lines: [
+              '어서 오세요! 바로 위 건물(🚪)이 라멘 낭로예요!',
+              '안에 계신 갑옷씨에게 2단계 토벌 퀘스트를 완료하면 동쪽 3단계 별빛 성지 관문이 열려요!'
+            ],
+            actionType: null
+          }
+        ],
+        weeds: [[3,4],[5,4],[11,4],[4,9],[6,9],[12,9],[13,10]],
+        chests: [
+          { id: 'chest_s2_gold', x: 16, y: 1, itemId: 'gold_sasumata', coins: 30 }
+        ]
+      },
+
+      interior_ramen: {
+        id: 'interior_ramen',
+        name: '🍜 라멘 낭로 (2단계 실내)',
+        icon: '🍜',
+        isIndoor: true,
+        zoneType: 'indoor',
+        bgColor: '#F5DEC4',
+        grid: [
+          [11,11,11,11,11,11,11,11,11,11,11],
+          [11,12,12,12,12,12,12,12,12,12,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,12,10,10,10,10,10,12,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,11,11,11,11,9,11,11,11,11,11]
+        ],
+        portals: [
+          { x: 5, y: 7, targetMap: 'stage2_forest', tx: 8, ty: 4, label: '숲길로 나가기' }
+        ],
+        npcs: [
+          {
+            id: 'ramen_master', x: 5, y: 2, emoji: '🍜', name: '낭로 라멘 갑옷씨', role: '2단계 토벌 의뢰인',
+            lines: [
+              '어서 오너라! 2단계 숲길에 괴이들이 많아져서 라멘 배달이 힘들어졌어!',
+              '괴이 2마리를 토벌하고 보고하면 [🧄 마늘 듬뿍 부적]을 주고 3단계 성지로 가는 길을 열어주마!'
+            ],
+            actionType: 'ramen_quest_hub'
+          }
+        ],
+        weeds: [],
+        chests: []
+      },
+
+      stage3_sanctuary: {
+        id: 'stage3_sanctuary',
+        name: '3단계: 랏코의 별빛 성지',
+        icon: '✨',
+        isIndoor: false,
+        zoneType: 'sanctuary',
+        bgColor: '#B8E0D2',
+        grid: [
+          [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+          [2,4,4,0,0,0,5,5,5,5,5,0,0,0,4,4,0,2],
+          [2,4,4,0,6,6,5,5,5,5,5,6,6,0,4,4,0,2],
+          [2,0,0,0,6,6,5,5,7,5,5,6,6,0,0,0,0,2],
+          [2,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,2],
+          [2,8,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,2],
+          [2,8,1,0,0,0,0,0,1,0,0,0,0,1,0,6,6,2],
+          [2,0,0,6,6,6,0,0,1,0,6,6,6,1,0,6,6,2],
+          [2,0,0,6,6,6,0,0,0,0,6,6,6,0,0,0,0,2],
+          [2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2],
+          [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+        ],
+        portals: [
+          { x: 1, y: 5, targetMap: 'stage2_forest', tx: 15, ty: 5, label: '← 2단계 숲길' },
+          { x: 1, y: 6, targetMap: 'stage2_forest', tx: 15, ty: 6, label: '← 2단계 숲길' },
+          { x: 8, y: 3, targetMap: 'interior_dojo', tx: 5, ty: 6, label: '수련 도장 입구' }
+        ],
+        npcs: [
+          {
+            id: 'kurimanju', x: 13, y: 4, emoji: '🌰', name: '쿠리만쥬 선배', role: '성지 휴식처',
+            lines: [
+              '하아~ 크으~! 3단계 별빛 성지까지 올라오다니 대단하구나.',
+              '위쪽 랏코의 수련 도장(🚪) 안에 들어가면 최종 마스터 퀘스트를 받을 수 있단다!'
+            ],
+            actionType: 'heal'
+          }
+        ],
+        weeds: [[3,4],[11,4],[5,9],[9,9],[14,8]],
+        chests: []
+      },
+
+      interior_dojo: {
+        id: 'interior_dojo',
+        name: '⛩️ 랏코의 수련 도장 (3단계 실내)',
+        icon: '⛩️',
+        isIndoor: true,
+        zoneType: 'indoor',
+        bgColor: '#EDE0D4',
+        grid: [
+          [11,11,11,11,11,11,11,11,11,11,11],
+          [11,12,10,10,12,12,12,10,10,12,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,10,10,10,10,10,10,10,10,10,11],
+          [11,11,11,11,11,9,11,11,11,11,11]
+        ],
+        portals: [
+          { x: 5, y: 7, targetMap: 'stage3_sanctuary', tx: 8, ty: 4, label: '성지로 나가기' }
+        ],
+        npcs: [
+          {
+            id: 'rakko_master', x: 5, y: 2, emoji: '🦦', name: '토벌 1위 랏코', role: '3단계 최종 마스터',
+            lines: [
+              '잘 왔다, 작은 용사여! 여기까지 올라온 실력이 대단하군.',
+              '도감 4종을 채워 최종 시련을 통과하면 내 전설 장비 [🧣 랏코의 토벌 스카프]를 하사하겠다!'
+            ],
+            actionType: 'dojo_quest_hub'
+          }
+        ],
+        weeds: [],
+        chests: []
+      }
+    };
+
+    function getCurrentMap() {
+      return MAPS[state.mapId] || MAPS.stage1_village;
+    }
+
+    // Dynamic Harvestable Weeds per Map
+    let mapWeeds = {};
+    function spawnWeeds() {
+      mapWeeds = {};
+      Object.values(MAPS).forEach(m => {
+        mapWeeds[m.id] = (m.weeds || []).map(([wx, wy], idx) => ({
+          id: idx, x: wx, y: wy, active: true, respawnAt: 0, isRareGold: idx % 3 === 0
+        }));
+      });
+    }
+
+    function getCurrentWeeds() {
+      return mapWeeds[state.mapId] || [];
+    }
+
+    function transitionToMap(targetMapId, tx, ty) {
+      if (!MAPS[targetMapId]) return;
+      state.mapId = targetMapId;
+      state.px = tx;
+      state.py = ty;
+      keysDown.up = keysDown.down = keysDown.left = keysDown.right = false;
+      Sound.weed();
+      updateZoneLabel();
+      writeSave();
+      showToast(`${MAPS[targetMapId].icon} ${MAPS[targetMapId].name} 이동!`);
+    }
+
+    /* -----------------------------------------
+       4-B. Web Audio API Retro Sound Effects
+       ----------------------------------------- */
+    const Sound = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur = 0.09, type = 'triangle', vol = 0.14, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(now); o.stop(now + dur + 0.01);
+      },
+      step() { this.tone(240, 0.04, 'sine', 0.05); },
+      weed() { this.tone(440, 0.07, 'triangle', 0.14); this.tone(660, 0.1, 'triangle', 0.14, 0.06); },
+      hit()  { this.tone(150, 0.12, 'sawtooth', 0.18); },
+      encounter() {
+        [523, 659, 587, 784].forEach((f, i) => this.tone(f, 0.08, 'square', 0.1, i * 0.07));
+      },
+      fanfare() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.16, i * 0.09));
+      }
+    };
+
+    function toggleAudio() {
+      Sound.muted = !Sound.muted;
+      state.muted = Sound.muted;
+      writeSave();
+      if (!Sound.muted) Sound.weed();
+    }
+
+    /* -----------------------------------------
+       5. Movement, Input & Canvas Rendering
+       ----------------------------------------- */
+    const canvas = document.getElementById('world-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const keysDown = { up: false, down: false, left: false, right: false };
+    let moveCooldown = 0;
+    let walkAnimFrame = 0;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function setPadDir(dir, isDown) {
+      keysDown[dir] = isDown;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (isModalBlocking()) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (!document.getElementById('dialogue-overlay').classList.contains('hidden')) {
+            e.preventDefault();
+            advanceDialogue();
+          }
+        }
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === 'arrowup' || k === 'w') keysDown.up = true;
+      if (k === 'arrowdown' || k === 's') keysDown.down = true;
+      if (k === 'arrowleft' || k === 'a') keysDown.left = true;
+      if (k === 'arrowright' || k === 'd') keysDown.right = true;
+      if (k === ' ' || k === 'enter' || k === 'z') {
+        e.preventDefault();
+        triggerInteract();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'arrowup' || k === 'w') keysDown.up = false;
+      if (k === 'arrowdown' || k === 's') keysDown.down = false;
+      if (k === 'arrowleft' || k === 'a') keysDown.left = false;
+      if (k === 'arrowright' || k === 'd') keysDown.right = false;
+    });
+
+    function isModalBlocking() {
+      return !document.getElementById('dialogue-overlay').classList.contains('hidden')
+          || !document.getElementById('battle-overlay').classList.contains('hidden')
+          || !document.getElementById('menu-modal').classList.contains('hidden');
+    }
+
+    function isTileWalkable(tx, ty) {
+      const m = getCurrentMap();
+      const mapH = m.grid.length;
+      const mapW = m.grid[0].length;
+      if (tx < 0 || ty < 0 || tx >= mapW || ty >= mapH) return false;
+      const tile = m.grid[ty][tx];
+      if (tile === 2 || tile === 4 || tile === 5 || tile === 11 || tile === 12) return false;
+      if ((m.npcs || []).some(n => n.x === tx && n.y === ty)) return false;
+      if ((m.chests || []).some(c => c.x === tx && c.y === ty && !state.openedChests.includes(c.id))) return false;
+      return true;
+    }
+
+    function tryMoveStep(dx, dy, dirName) {
+      state.facing = dirName;
+      const m = getCurrentMap();
+      const nx = state.px + dx;
+      const ny = state.py + dy;
+
+      // Check Portal / Door transition first!
+      const portal = (m.portals || []).find(p => p.x === nx && p.y === ny);
+      if (portal) {
+        if (portal.reqQuest && !state.claimedQuests.includes(portal.reqQuest)) {
+          Sound.tone(150, 0.08, 'sawtooth', 0.1);
+          showToast('🔒 2단계 라멘 낭로(실내) 토벌 퀘스트를 완료해야 3단계로 갈 수 있다!');
+          return;
+        }
+        transitionToMap(portal.targetMap, portal.tx, portal.ty);
+        return;
+      }
+
+      if (!isTileWalkable(nx, ny)) {
+        Sound.tone(140, 0.04, 'sine', 0.05);
+        return;
+      }
+      state.px = nx;
+      state.py = ny;
+      walkAnimFrame++;
+      Sound.step();
+      updateZoneLabel();
+
+      // Check Wild Encounter in Tall Grass (3) or Deep Forest Grass (6)
+      const tile = m.grid[ny][nx];
+      autoBot.stepsSinceEncounter++;
+      if ((tile === 3 || tile === 6) && Math.random() < (state.tuning.encounterRate || 0.24)) {
+        autoBot.stepsSinceEncounter = 0;
+        startWildEncounter(m.zoneType === 'sanctuary' ? 'sanctuary' : (tile === 6 ? 'forest' : 'meadow'));
+      }
+    }
+
+    function updateZoneLabel() {
+      const m = getCurrentMap();
+      const zoneEl = document.getElementById('hud-zone-name');
+      const iconEl = document.getElementById('hud-zone-icon');
+      if (zoneEl) zoneEl.textContent = m.name;
+      if (iconEl) iconEl.textContent = m.icon;
+    }
+
+    function getFacingCoord() {
+      const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[state.facing];
+      return { x: state.px + d[0], y: state.py + d[1] };
+    }
+
+    function triggerInteract() {
+      if (isModalBlocking()) return;
+      const m = getCurrentMap();
+      const front = getFacingCoord();
+
+      // 1. Check Treasure Chest in front
+      const chest = (m.chests || []).find(c => c.x === front.x && c.y === front.y && !state.openedChests.includes(c.id));
+      if (chest) {
+        state.openedChests.push(chest.id);
+        if (chest.coins) state.coins += chest.coins;
+        grantItem(chest.itemId);
+        writeSave();
+        return;
+      }
+
+      // 2. Check NPC in front
+      const npc = (m.npcs || []).find(n => n.x === front.x && n.y === front.y);
+      if (npc) {
+        openDialogue(npc);
+        return;
+      }
+
+      // 3. Check Weed on current tile or front tile
+      const curWeeds = getCurrentWeeds();
+      const weed = curWeeds.find(w => w.active && ((w.x === state.px && w.y === state.py) || (w.x === front.x && w.y === front.y)));
+      if (weed) {
+        weed.active = false;
+        weed.respawnAt = performance.now() + (state.tuning.weedRespawnMs || 14000);
+        const gainCoins = (weed.isRareGold ? 25 : 10) + (state.tuning.weedCoinBonus || 0);
+        state.coins += gainCoins;
+        state.stats.weedsPulled++;
+        Sound.weed();
+        showToast(weed.isRareGold ? `✨ 황금 약초 뽑기 성공! +${gainCoins} 🪙` : `🌱 잡초 뽑기 성공! +${gainCoins} 🪙`);
+        writeSave();
+        return;
+      }
+
+      // 4. Check Tall Grass search
+      const tile = m.grid[state.py][state.px];
+      if (tile === 3 || tile === 6) {
+        showToast('🌿 수풀을 바스락거리며 수색했다!');
+        if (Math.random() < 0.65) {
+          startWildEncounter(m.zoneType === 'sanctuary' ? 'sanctuary' : (tile === 6 ? 'forest' : 'meadow'));
+        }
+        return;
+      }
+
+      showToast('주변에는 특별한 것이 보이지 않는다.');
+    }
+
+    /* -----------------------------------------
+       6. NPC Dialogue & Indoor Quest Hub System
+       ----------------------------------------- */
+    let activeDialogue = null;
+    let dialogueIdx = 0;
+
+    function openDialogue(npc) {
+      Sound.weed();
+      activeDialogue = npc;
+      dialogueIdx = 0;
+      const spriteMap = { usagi_npc: 'usagi', rakko_master: 'rakko' };
+      const avatarId = spriteMap[npc.id] || npc.id;
+      document.getElementById('dlg-avatar').innerHTML = npc.id.startsWith('sign_') ? '🪧' : getCharSVG(avatarId, 'w-11 h-11');
+      document.getElementById('dlg-speaker').textContent = npc.name;
+      document.getElementById('dlg-role').textContent = npc.role;
+      renderDialogueStep();
+      const ov = document.getElementById('dialogue-overlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function acceptQuest(qId) {
+      if (!state.acceptedQuests.includes(qId)) {
+        state.acceptedQuests.push(qId);
+        Sound.fanfare();
+        writeSave();
+        const q = QUESTS_DB.find(x => x.id === qId);
+        showToast(`📜 실내 퀘스트 수주: ${q ? q.title : ''}`);
+      }
+      closeDialogue();
+    }
+
+    function renderQuestButtonsForNpc(npcId) {
+      const npcQuests = QUESTS_DB.filter(q => q.giverNpc === npcId);
+      let html = '';
+      npcQuests.forEach(q => {
+        const accepted = state.acceptedQuests.includes(q.id);
+        const claimed = state.claimedQuests.includes(q.id);
+        const cur = Math.min(q.target, state.stats[q.stat] || 0);
+        const done = cur >= q.target;
+
+        if (!accepted && !claimed) {
+          html += `
+            <button onclick="event.stopPropagation(); acceptQuest('${q.id}');"
+              class="btn-rpg bg-indigo-500 text-white px-3.5 py-2 rounded-xl font-jua text-xs sm:text-sm">
+              📜 퀘스트 수주: ${q.title}
+            </button>`;
+        } else if (accepted && !claimed && done) {
+          html += `
+            <button onclick="event.stopPropagation(); claimQuestReward('${q.id}'); closeDialogue();"
+              class="btn-rpg bg-emerald-500 text-white px-3.5 py-2 rounded-xl font-jua text-xs sm:text-sm animate-pulse">
+              🎉 퀘스트 완료 보고 (${q.title})
+            </button>`;
+        }
+      });
+      return html;
+    }
+
+    function renderDialogueStep() {
+      const textEl = document.getElementById('dlg-text');
+      const choicesEl = document.getElementById('dlg-choices');
+      const hintEl = document.getElementById('dlg-next-hint');
+
+      textEl.textContent = activeDialogue.lines[dialogueIdx];
+      choicesEl.innerHTML = '';
+
+      const isLast = dialogueIdx >= activeDialogue.lines.length - 1;
+      hintEl.style.display = isLast ? 'none' : 'block';
+
+      if (isLast) {
+        const questBtns = renderQuestButtonsForNpc(activeDialogue.id);
+        if (activeDialogue.actionType === 'guild_quest_hub') {
+          choicesEl.innerHTML = `
+            ${questBtns}
+            <button onclick="event.stopPropagation(); healAllParty(); closeDialogue();"
+              class="btn-rpg bg-emerald-400 text-white px-3.5 py-2 rounded-xl font-jua text-xs sm:text-sm">
+              💖 동료 전원 회복 (무료)
+            </button>
+            <button onclick="event.stopPropagation(); closeDialogue();"
+              class="btn-rpg bg-slate-200 text-slate-700 px-3 py-2 rounded-xl font-jua text-xs sm:text-sm">닫기</button>`;
+        } else if (activeDialogue.actionType === 'ramen_quest_hub') {
+          choicesEl.innerHTML = `
+            ${questBtns}
+            <button onclick="event.stopPropagation(); buyRamenSet();"
+              class="btn-rpg bg-amber-400 text-amber-950 px-3.5 py-2 rounded-xl font-jua text-xs sm:text-sm">
+              🍜 라멘 + 푸딩 2개 (40🪙)
+            </button>
+            <button onclick="event.stopPropagation(); closeDialogue();"
+              class="btn-rpg bg-slate-200 text-slate-700 px-3 py-2 rounded-xl font-jua text-xs sm:text-sm">닫기</button>`;
+        } else if (activeDialogue.actionType === 'dojo_quest_hub') {
+          choicesEl.innerHTML = `
+            ${questBtns}
+            <button onclick="event.stopPropagation(); healAllParty(); closeDialogue();"
+              class="btn-rpg bg-emerald-400 text-white px-3.5 py-2 rounded-xl font-jua text-xs sm:text-sm">
+              ⛩️ 도장 휴식 (전원 회복)
+            </button>
+            <button onclick="event.stopPropagation(); closeDialogue();"
+              class="btn-rpg bg-slate-200 text-slate-700 px-3 py-2 rounded-xl font-jua text-xs sm:text-sm">닫기</button>`;
+        } else if (activeDialogue.actionType === 'heal') {
+          choicesEl.innerHTML = `
+            <button onclick="event.stopPropagation(); healAllParty(); closeDialogue();"
+              class="btn-rpg bg-emerald-400 text-white px-4 py-2 rounded-xl font-jua text-sm">
+              💖 동료 전원 체력 회복하기 (무료)
+            </button>
+            <button onclick="event.stopPropagation(); closeDialogue();"
+              class="btn-rpg bg-slate-200 text-slate-700 px-3 py-2 rounded-xl font-jua text-sm">닫기</button>`;
+        } else if (activeDialogue.actionType === 'gift_snack') {
+          choicesEl.innerHTML = `
+            <button onclick="event.stopPropagation(); state.snacks++; writeSave(); Sound.fanfare(); showToast('🍮 우사기에게 푸딩 1개를 받았다!'); closeDialogue();"
+              class="btn-rpg bg-pink-400 text-white px-4 py-2 rounded-xl font-jua text-sm">
+              🍮 우라~! 푸딩 받기
+            </button>`;
+        } else {
+          choicesEl.innerHTML = `
+            <button onclick="event.stopPropagation(); closeDialogue();"
+              class="btn-rpg bg-amber-300 text-amber-950 px-4 py-2 rounded-xl font-jua text-sm">확인</button>`;
+        }
+      }
+    }
+
+    function advanceDialogue() {
+      if (!activeDialogue) return;
+      if (dialogueIdx < activeDialogue.lines.length - 1) {
+        dialogueIdx++;
+        Sound.step();
+        renderDialogueStep();
+      }
+    }
+
+    function closeDialogue() {
+      activeDialogue = null;
+      const ov = document.getElementById('dialogue-overlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    function healAllParty() {
+      state.party.forEach(p => { p.hp = getMemberEffectiveMaxHp(p); });
+      Sound.fanfare();
+      writeSave();
+      showToast('💖 모든 탐험 동료의 체력이 가득 찼다!');
+    }
+
+    function buyRamenSet() {
+      if (state.coins < 40) {
+        showToast('코인이 부족하다! 풀을 뽑아 코인을 모으자.');
+        closeDialogue();
+        return;
+      }
+      state.coins -= 40;
+      state.snacks += 2;
+      state.party.forEach(p => { p.hp = getMemberEffectiveMaxHp(p); });
+      Sound.fanfare();
+      writeSave();
+      showToast('🍜 라멘 완식! 체력 회복 + 🍮 푸딩 2개 획득!');
+      closeDialogue();
+    }
+
+    /* -----------------------------------------
+       7. Turn-Based Battle & Friend Recruitment
+       ----------------------------------------- */
+    let battle = null;
+
+    function startWildEncounter(zone) {
+      keysDown.up = keysDown.down = keysDown.left = keysDown.right = false;
+      Sound.encounter();
+
+      const lead = state.party[0];
+      const effMaxHp = getMemberEffectiveMaxHp(lead);
+      if (lead.hp <= 0) lead.hp = Math.max(10, Math.floor(effMaxHp * 0.5));
+
+      const isFriendEncounter = Math.random() < 0.62;
+      let enemyObj;
+
+      if (isFriendEncounter) {
+        const poolIds = zone === 'sanctuary'
+          ? ['rakko', 'shisa', 'kani', 'momonga']
+          : zone === 'forest'
+            ? ['momonga', 'shisa', 'usagi', 'kurimanju']
+            : ['hachiware', 'kurimanju', 'kani', 'usagi'];
+        const pickId = poolIds[Math.floor(Math.random() * poolIds.length)];
+        const sp = SPECIES_DB.find(s => s.id === pickId);
+        const lv = zone === 'sanctuary' ? (4 + Math.floor(Math.random() * 2)) : zone === 'forest' ? (2 + Math.floor(Math.random() * 2)) : (1 + Math.floor(Math.random() * 2));
+        const maxHp = sp.baseHp + (lv - 1) * 6;
+        enemyObj = {
+          speciesId: sp.id,
+          name: `야생 ${sp.name}`,
+          rawName: sp.name,
+          emoji: sp.emoji,
+          level: lv,
+          hp: maxHp,
+          maxHp,
+          atk: sp.atk + (lv - 1) * 2,
+          exp: 24 * lv,
+          coin: 26 * lv,
+          isRecruitable: true
+        };
+      } else {
+        const mPool = WILD_MONSTERS.filter(m => m.zone === zone || (zone === 'sanctuary' && m.zone === 'forest'));
+        const m = mPool[Math.floor(Math.random() * mPool.length)] || WILD_MONSTERS[0];
+        enemyObj = {
+          speciesId: m.id,
+          name: m.name,
+          rawName: m.name,
+          emoji: m.emoji,
+          level: zone === 'sanctuary' ? 5 : zone === 'forest' ? 3 : 1,
+          hp: m.hp,
+          maxHp: m.hp,
+          atk: m.atk,
+          exp: m.exp,
+          coin: m.coin,
+          isRecruitable: false
+        };
+      }
+
+      battle = {
+        enemy: enemyObj,
+        busy: false
+      };
+
+      updateBattleUI(`수풀 속에서 ${enemyObj.name}(이)가 나타났다!`);
+      const ov = document.getElementById('battle-overlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+    }
+
+    function updateBattleUI(logMessage) {
+      const lead = state.party[0];
+      const leadSp = SPECIES_DB.find(s => s.id === lead.speciesId);
+      const en = battle.enemy;
+      const bonuses = getPartyBonuses();
+      const effMaxHp = getMemberEffectiveMaxHp(lead);
+
+      document.getElementById('btl-player-name').textContent = leadSp.name;
+      document.getElementById('btl-player-lv').textContent = `Lv.${lead.level}`;
+      document.getElementById('btl-player-sprite').innerHTML = getCharSVG(leadSp.id, 'w-28 h-28 sm:w-32 sm:h-32');
+      document.getElementById('btl-player-hp-bar').style.width = `${Math.max(0, (lead.hp / effMaxHp) * 100)}%`;
+      document.getElementById('btl-player-hp-text').textContent = `${lead.hp}/${effMaxHp}`;
+      document.getElementById('btl-weapon-name').textContent = bonuses.atk > 0 ? `🔱 장비 보너스 ⚔️+${bonuses.atk} 🛡️+${bonuses.def}` : '🔱 기본 사스마타';
+
+      document.getElementById('btl-enemy-name').textContent = en.name;
+      document.getElementById('btl-enemy-lv').textContent = `Lv.${en.level}`;
+      document.getElementById('btl-enemy-sprite').innerHTML = getCharSVG(en.speciesId, 'w-28 h-28 sm:w-32 sm:h-32');
+      document.getElementById('btl-enemy-hp-bar').style.width = `${Math.max(0, (en.hp / en.maxHp) * 100)}%`;
+      document.getElementById('btl-enemy-hp-text').textContent = `${en.hp}/${en.maxHp}`;
+      document.getElementById('btl-enemy-tag').textContent = en.isRecruitable ? '🍮 푸딩으로 영입 가능!' : '⚔️ 토벌 대상 괴이';
+
+      const recruitBtn = document.getElementById('btl-btn-recruit');
+      recruitBtn.disabled = !en.isRecruitable || state.snacks <= 0;
+      recruitBtn.textContent = en.isRecruitable
+        ? `🍮 푸딩 건네기 (${state.snacks}개)`
+        : '🚫 괴이는 영입 불가';
+
+      if (logMessage) document.getElementById('btl-log').textContent = logMessage;
+    }
+
+    function triggerSpriteHit(elId) {
+      const el = document.getElementById(elId);
+      el.classList.remove('battle-hit');
+      void el.offsetWidth;
+      el.classList.add('battle-hit');
+    }
+
+    function battleAction(type) {
+      if (!battle || battle.busy) return;
+      const lead = state.party[0];
+      const leadSp = SPECIES_DB.find(s => s.id === lead.speciesId);
+      const en = battle.enemy;
+
+      if (type === 'run') {
+        Sound.step();
+        closeBattle();
+        showToast('💨 무사히 도망쳤다!');
+        return;
+      }
+
+      battle.busy = true;
+
+      if (type === 'attack' || type === 'skill') {
+        const bonuses = getPartyBonuses();
+        const baseAtk = leadSp.atk + (lead.level - 1) * 3 + bonuses.atk;
+        const dmg = type === 'skill'
+          ? Math.round(baseAtk * 1.35 + Math.random() * 4)
+          : Math.round(baseAtk + Math.random() * 3);
+
+        en.hp = Math.max(0, en.hp - dmg);
+        Sound.hit();
+        triggerSpriteHit('btl-enemy-sprite');
+
+        const moveText = type === 'skill'
+          ? `${leadSp.name}의 [${leadSp.skillName}]! ${en.name}에게 ${dmg}의 큰 데미지!`
+          : `${leadSp.name}의 사스마타 찌르기! ${dmg} 데미지!`;
+        updateBattleUI(moveText);
+
+        if (en.hp <= 0) {
+          setTimeout(() => winBattle(), 750);
+          return;
+        }
+        setTimeout(() => enemyTurn(), 800);
+      } else if (type === 'recruit') {
+        if (!en.isRecruitable || state.snacks <= 0) {
+          battle.busy = false;
+          return;
+        }
+        state.snacks--;
+        Sound.weed();
+
+        const bonuses = getPartyBonuses();
+        const hpRatio = en.hp / en.maxHp;
+        const catchChance = Math.min(0.96, 0.42 + (1 - hpRatio) * 0.55 + (state.tuning.recruitBonus || 0) + bonuses.catchBonus);
+        autoBot.recruitAttempts++;
+
+        if (Math.random() < catchChance) {
+          Sound.fanfare();
+          const newMember = {
+            uid: Date.now(),
+            speciesId: en.speciesId,
+            level: en.level,
+            exp: 0,
+            hp: en.maxHp,
+            maxHp: en.maxHp
+          };
+          state.party.push(newMember);
+          if (!state.dex.includes(en.speciesId)) state.dex.push(en.speciesId);
+          writeSave();
+
+          updateBattleUI(`🎉 신난다! ${en.rawName}(이)가 푸딩을 먹고 탐험 동료가 되었다!`);
+          setTimeout(() => {
+            closeBattle();
+            showToast(`🐾 새로운 동료 [${en.rawName}] 합류!`);
+          }, 1250);
+        } else {
+          autoBot.recruitFails++;
+          updateBattleUI(`앗! ${en.rawName}(이)가 푸딩만 맛있게 먹고 아직 경계하고 있다! (체력을 더 깎아보자)`);
+          setTimeout(() => enemyTurn(), 900);
+        }
+      }
+    }
+
+    function enemyTurn() {
+      if (!battle) return;
+      const lead = state.party[0];
+      const leadSp = SPECIES_DB.find(s => s.id === lead.speciesId);
+      const en = battle.enemy;
+      const bonuses = getPartyBonuses();
+
+      const rawDmg = en.atk + Math.random() * 3 - lead.level - bonuses.def;
+      const dmg = Math.max(2, Math.round(rawDmg * (state.tuning.enemyAtkMult || 1.0)));
+      lead.hp = Math.max(0, lead.hp - dmg);
+      Sound.hit();
+      triggerSpriteHit('btl-player-sprite');
+      updateBattleUI(`${en.name}의 반격! ${leadSp.name}에게 ${dmg} 데미지!`);
+
+      if (lead.hp <= 0) {
+        autoBot.faints++;
+        setTimeout(() => {
+          lead.hp = getMemberEffectiveMaxHp(lead);
+          state.mapId = 'stage1_village';
+          state.px = 6;
+          state.py = 7;
+          updateZoneLabel();
+          writeSave();
+          closeBattle();
+          showToast('💫 눈앞이 캄캄해져 1단계 마을 광장으로 돌아왔다!');
+        }, 950);
+        return;
+      }
+
+      setTimeout(() => {
+        if (battle) battle.busy = false;
+      }, 450);
+    }
+
+    function winBattle() {
+      const lead = state.party[0];
+      const leadSp = SPECIES_DB.find(s => s.id === lead.speciesId);
+      const en = battle.enemy;
+
+      autoBot.wins++;
+      Sound.fanfare();
+      state.coins += en.coin;
+      if (!en.isRecruitable) state.stats.monstersDefeated++;
+
+      lead.exp += en.exp;
+      let lvUpMsg = '';
+      const needExp = lead.level * 30;
+      if (lead.exp >= needExp) {
+        lead.exp -= needExp;
+        lead.level++;
+        lead.maxHp += 6;
+        lead.hp = getMemberEffectiveMaxHp(lead);
+        lvUpMsg = ` 🎊 Lv.${lead.level} 레벨업!`;
+      }
+
+      writeSave();
+      updateBattleUI(`✨ 승리! +${en.coin} 🪙, 경험치 +${en.exp}${lvUpMsg}`);
+      setTimeout(() => {
+        closeBattle();
+        showToast(`🏆 전투 승리! +${en.coin} 🪙${lvUpMsg}`);
+      }, 1150);
+    }
+
+    function closeBattle() {
+      battle = null;
+      const ov = document.getElementById('battle-overlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    /* -----------------------------------------
+       8. RPG Menu Modal (동료 / 도감 / 미션 / 가방)
+       ----------------------------------------- */
+    let currentMenuTab = 'party';
+
+    function openMenuModal(tab = 'party') {
+      if (!document.getElementById('battle-overlay').classList.contains('hidden')) return;
+      Sound.step();
+      switchMenuTab(tab);
+      const modal = document.getElementById('menu-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeMenuModal() {
+      Sound.step();
+      const modal = document.getElementById('menu-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchMenuTab(tab) {
+      currentMenuTab = tab;
+      const titles = {
+        party: '🐾 내 탐험 동료 (선두 교체)',
+        dex:   `📖 치이카와 도감 (${state.dex.length}/${SPECIES_DB.length})`,
+        quests:'📜 단계별 건물 퀘스트 & 자격증',
+        bag:   '🎒 수집 장비 (능력치 반영) & 가방'
+      };
+      document.getElementById('menu-modal-title').textContent = titles[tab];
+
+      ['party', 'dex', 'quests', 'bag'].forEach(t => {
+        document.getElementById(`mtab-${t}`).className = t === tab
+          ? 'py-1.5 rounded-xl font-jua text-xs bg-white text-amber-950 shadow-sm'
+          : 'py-1.5 rounded-xl font-jua text-xs text-amber-800';
+      });
+
+      const body = document.getElementById('menu-modal-body');
+
+      if (tab === 'party') {
+        const bonuses = getPartyBonuses();
+        body.innerHTML = `
+          <div class="rounded-xl bg-amber-100/80 border border-amber-300 px-3 py-1.5 mb-2 text-xs font-jua text-amber-900 flex justify-between">
+            <span>✨ 장착 장비 총 보너스</span>
+            <span>⚔️+${bonuses.atk} · ❤️+${bonuses.hp} · 🛡️+${bonuses.def} · 🍮+${Math.round(bonuses.catchBonus * 100)}%</span>
+          </div>
+          <div class="space-y-2">${state.party.map((member, idx) => {
+          const sp = SPECIES_DB.find(s => s.id === member.speciesId);
+          const isLead = idx === 0;
+          const effMaxHp = getMemberEffectiveMaxHp(member);
+          const effAtk = sp.atk + (member.level - 1) * 3 + bonuses.atk;
+          return `
+            <div class="rounded-2xl border-2 ${isLead ? 'border-amber-500 bg-amber-50' : 'border-slate-200 bg-white'} p-3 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-12 h-12 shrink-0 flex items-center justify-center">${getCharSVG(sp.id, 'w-12 h-12')}</div>
+                <div>
+                  <div class="font-jua text-base text-slate-900">${sp.name} <span class="text-xs text-amber-700">Lv.${member.level}</span></div>
+                  <div class="text-xs text-slate-500">HP ${member.hp}/${effMaxHp} · 공격력 ${effAtk} · ${sp.skillName}</div>
+                </div>
+              </div>
+              <button onclick="setLeadMember(${idx})" ${isLead ? 'disabled' : ''}
+                class="btn-rpg px-3 py-1.5 rounded-xl font-jua text-xs ${isLead ? 'bg-amber-300 text-amber-950' : 'bg-sky-400 text-white'}">
+                ${isLead ? '선두 탐험중' : '선두 교체'}
+              </button>
+            </div>`;
+        }).join('')}</div>`;
+      } else if (tab === 'dex') {
+        body.innerHTML = `<div class="grid grid-cols-2 gap-2">${SPECIES_DB.map((sp, i) => {
+          const caught = state.dex.includes(sp.id);
+          return `
+            <div class="rounded-2xl border-2 ${caught ? 'border-pink-300 bg-pink-50/50' : 'border-slate-200 bg-slate-50'} p-2.5">
+              <div class="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                <span>No.0${i + 1}</span>
+                <span>${caught ? '✅ 등록됨' : '미발견'}</span>
+              </div>
+              <div class="flex items-center gap-2 my-1">
+                <div class="w-12 h-12 shrink-0 flex items-center justify-center ${caught ? '' : 'grayscale opacity-30'}">${getCharSVG(sp.id, 'w-12 h-12')}</div>
+                <div>
+                  <div class="font-jua text-sm text-slate-900">${caught ? sp.name : '???'}</div>
+                  <div class="text-[10px] text-pink-600 font-bold">${caught ? sp.role : '풀숲을 탐험해 보자'}</div>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-600 leading-snug">${caught ? sp.desc : '아직 만나지 못한 친구다.'}</p>
+            </div>`;
+        }).join('')}</div>`;
+      } else if (tab === 'quests') {
+        body.innerHTML = `<div class="space-y-2.5">${QUESTS_DB.map(q => {
+          const accepted = state.acceptedQuests.includes(q.id);
+          const cur = Math.min(q.target, state.stats[q.stat] || 0);
+          const done = cur >= q.target;
+          const claimed = state.claimedQuests.includes(q.id);
+          const rewardItemObj = q.rewardItem ? ITEMS_DB.find(x => x.id === q.rewardItem) : null;
+          return `
+            <div class="rounded-2xl border-2 ${claimed ? 'border-slate-200 bg-slate-50' : done && accepted ? 'border-emerald-400 bg-emerald-50/70' : 'border-amber-200 bg-white'} p-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-bold text-indigo-600">🏠 수주 장소: ${q.locationName}</div>
+                  <div class="font-jua text-sm text-slate-900">${q.title}</div>
+                  <div class="text-xs text-slate-600 mt-0.5">${q.desc}</div>
+                  <div class="text-[11px] font-bold text-amber-700 mt-1">
+                    보상: +${q.rewardCoins}🪙 +${q.rewardSnacks}🍮${rewardItemObj ? ` + [${rewardItemObj.emoji} ${rewardItemObj.name}]` : ''}
+                  </div>
+                </div>
+                <button onclick="claimQuestReward('${q.id}')" ${(!done || claimed || !accepted) ? 'disabled' : ''}
+                  class="btn-rpg shrink-0 px-3 py-1.5 rounded-xl font-jua text-xs ${
+                    claimed ? 'bg-slate-200 text-slate-500'
+                    : !accepted ? 'bg-indigo-100 text-indigo-600'
+                    : done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'
+                  }">
+                  ${claimed ? '완료됨' : !accepted ? '건물서 수주' : done ? '보상 받기' : `${cur}/${q.target}`}
+                </button>
+              </div>
+            </div>`;
+        }).join('')}</div>`;
+      } else if (tab === 'bag') {
+        const bonuses = getPartyBonuses();
+        const equipHtml = ITEMS_DB.map(it => {
+          const owned = state.ownedItems.includes(it.id);
+          const equipped = state.equippedItems.includes(it.id);
+          return `
+            <div class="rounded-2xl border-2 ${equipped ? 'border-purple-400 bg-purple-50/80' : owned ? 'border-slate-200 bg-white' : 'border-dashed border-slate-200 bg-slate-50/70 opacity-65'} p-2.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl ${owned ? '' : 'grayscale'}">${owned ? it.emoji : '❓'}</span>
+                <div>
+                  <div class="font-jua text-xs sm:text-sm text-slate-900">${owned ? it.name : '미발견 장비 (상자/퀘스트)'}</div>
+                  <div class="text-[11px] text-slate-500">${it.desc}</div>
+                </div>
+              </div>
+              ${owned ? `
+                <button onclick="toggleEquipItem('${it.id}')" class="btn-rpg shrink-0 px-2.5 py-1 rounded-xl font-jua text-xs ${equipped ? 'bg-purple-500 text-white' : 'bg-slate-200 text-slate-700'}">
+                  ${equipped ? '장착중' : '장착'}
+                </button>
+              ` : `<span class="text-[10px] font-jua text-slate-400 shrink-0">미획득</span>`}
+            </div>`;
+        }).join('');
+
+        body.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="rounded-2xl bg-gradient-to-r from-purple-100 to-pink-100 border-2 border-purple-300 p-2.5 text-center">
+              <div class="font-jua text-xs text-purple-900">✨ 현재 적용 중인 장비 능력치 (${state.equippedItems.length}/${ITEMS_DB.length} 수집)</div>
+              <div class="font-jua text-sm text-amber-950 mt-0.5">⚔️ 공격 +${bonuses.atk} · ❤️ HP +${bonuses.hp} · 🛡️ 방어 +${bonuses.def} · 🍮 영입 +${Math.round(bonuses.catchBonus * 100)}%</div>
+            </div>
+            <div class="font-jua text-xs text-amber-900 pt-1">🎁 수집 장비 (필드 보물상자 & 실내 퀘스트)</div>
+            <div class="space-y-1.5">${equipHtml}</div>
+            <div class="font-jua text-xs text-amber-900 pt-2">🧪 소비 아이템</div>
+            <div class="rounded-2xl border-2 border-pink-200 bg-pink-50/60 p-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="text-3xl">🍮</span>
+                <div>
+                  <div class="font-jua text-sm text-slate-900">달콤 커스터드 푸딩 (${state.snacks}개)</div>
+                  <div class="text-xs text-slate-500">배틀 중 야생 친구에게 건네면 동료로 영입할 수 있다.</div>
+                </div>
+              </div>
+              <button onclick="buyItem('snack', 30)" class="btn-rpg bg-pink-400 text-white px-3 py-1.5 rounded-xl font-jua text-xs shrink-0">
+                +1 구매 (30🪙)
+              </button>
+            </div>
+            <div class="rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="text-3xl">🧃</span>
+                <div>
+                  <div class="font-jua text-sm text-slate-900">요구르트 회복 음료 (${state.potions}개)</div>
+                  <div class="text-xs text-slate-500">동료 전원 체력을 즉시 모두 회복한다.</div>
+                </div>
+              </div>
+              <div class="flex gap-1 shrink-0">
+                <button onclick="usePotionInBag()" ${state.potions <= 0 ? 'disabled' : ''} class="btn-rpg bg-emerald-500 text-white px-2.5 py-1.5 rounded-xl font-jua text-xs">사용</button>
+                <button onclick="buyItem('potion', 25)" class="btn-rpg bg-amber-300 text-amber-950 px-2.5 py-1.5 rounded-xl font-jua text-xs">+1 (25🪙)</button>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    function setLeadMember(idx) {
+      if (idx <= 0 || idx >= state.party.length) return;
+      const [chosen] = state.party.splice(idx, 1);
+      state.party.unshift(chosen);
+      Sound.weed();
+      writeSave();
+      switchMenuTab('party');
+      const sp = SPECIES_DB.find(s => s.id === chosen.speciesId);
+      showToast(`🐾 ${sp.name}(이)가 선두로 나섰다!`);
+    }
+
+    function claimQuestReward(qId) {
+      if (state.claimedQuests.includes(qId)) return;
+      const q = QUESTS_DB.find(x => x.id === qId);
+      if (!q || (state.stats[q.stat] || 0) < q.target) return;
+      if (!state.acceptedQuests.includes(qId)) state.acceptedQuests.push(qId);
+      state.claimedQuests.push(qId);
+      state.coins += q.rewardCoins;
+      state.snacks += q.rewardSnacks;
+      if (q.rewardItem) grantItem(q.rewardItem, true);
+      if (state.claimedQuests.length >= 3) state.rank = '토벌 유단자 3급';
+      else if (state.claimedQuests.length >= 1) state.rank = '풀뽑기 합격 4급';
+      Sound.fanfare();
+      writeSave();
+      if (!document.getElementById('menu-modal').classList.contains('hidden')) switchMenuTab('quests');
+      const itemObj = q.rewardItem ? ITEMS_DB.find(x => x.id === q.rewardItem) : null;
+      showToast(`🎉 미션 클리어! +${q.rewardCoins}🪙 +${q.rewardSnacks}🍮${itemObj ? ` + ${itemObj.emoji}${itemObj.name}` : ''}`);
+    }
+
+    function buyItem(type, cost) {
+      if (state.coins < cost) {
+        showToast('코인이 부족하다! 잡초를 뽑거나 괴이를 토벌하자.');
+        return;
+      }
+      state.coins -= cost;
+      if (type === 'snack') state.snacks++;
+      else state.potions++;
+      Sound.weed();
+      writeSave();
+      switchMenuTab('bag');
+    }
+
+    function usePotionInBag() {
+      if (state.potions <= 0) return;
+      state.potions--;
+      healAllParty();
+      switchMenuTab('bag');
+    }
+
+    function resetBetaSave() {
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    }
+
+    /* -----------------------------------------
+       9. Top HUD & Toast Helper
+       ----------------------------------------- */
+    function updateTopHUD() {
+      const lead = state.party[0];
+      const sp = SPECIES_DB.find(s => s.id === lead.speciesId);
+      const bonuses = getPartyBonuses();
+      document.getElementById('hud-rank-text').textContent = `${state.rank} · ${sp.name} Lv.${lead.level}`;
+      document.getElementById('hud-coins').textContent = state.coins;
+      document.getElementById('hud-snacks').textContent = state.snacks;
+      document.getElementById('sound-toggle-btn').textContent = Sound.muted ? '🔇' : '🔊';
+
+      const bonusEl = document.getElementById('hud-stat-bonus');
+      if (bonusEl) {
+        bonusEl.innerHTML = `<span class="font-jua text-xs text-rose-600">⚔️+${bonuses.atk}</span><span class="font-jua text-xs text-emerald-600">❤️+${bonuses.hp}</span>`;
+      }
+
+      // Active Quest Banner
+      const nextQuest = QUESTS_DB.find(q => !state.claimedQuests.includes(q.id));
+      const qEl = document.getElementById('hud-quest-title');
+      if (nextQuest) {
+        const accepted = state.acceptedQuests.includes(nextQuest.id);
+        const cur = Math.min(nextQuest.target, state.stats[nextQuest.stat] || 0);
+        if (!accepted) {
+          qEl.textContent = `🚪 ${nextQuest.locationName}에 들어가 퀘스트 수주!`;
+        } else {
+          qEl.textContent = `${nextQuest.title} (${cur}/${nextQuest.target})${cur >= nextQuest.target ? ' [보상받기!]' : ''}`;
+        }
+      } else {
+        qEl.textContent = '🎊 모든 단계별 퀘스트 & 성지 정복 완료!';
+      }
+
+      // Party Icons
+      document.getElementById('hud-party-strip').innerHTML = state.party.slice(0, 4).map(m => {
+        const mSp = SPECIES_DB.find(s => s.id === m.speciesId);
+        return `<span class="inline-flex items-center justify-center" title="${mSp.name} Lv.${m.level}">${getCharSVG(mSp.id, 'w-7 h-7')}</span>`;
+      }).join('');
+    }
+
+    function showToast(msg) {
+      const area = document.getElementById('toast-area');
+      const div = document.createElement('div');
+      div.className = 'bg-amber-950/90 text-white font-jua text-xs sm:text-sm px-4 py-2 rounded-full shadow-lg animate-pop text-center';
+      div.textContent = msg;
+      area.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.25s';
+        setTimeout(() => div.remove(), 250);
+      }, 2100);
+    }
+
+    /* -----------------------------------------
+       10. Overworld Canvas Render Loop
+       ----------------------------------------- */
+    function renderOverworld(now) {
+      const m = getCurrentMap();
+      const mapH = m.grid.length;
+      const mapW = m.grid[0].length;
+      const curWeeds = getCurrentWeeds();
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = m.isIndoor ? '#2E231C' : '#588B4B';
+      ctx.fillRect(0, 0, w, h);
+
+      // Respawn harvested weeds on current map
+      curWeeds.forEach(wd => {
+        if (!wd.active && now >= wd.respawnAt) wd.active = true;
+      });
+
+      // Camera centered smoothly on player
+      const camX = state.px * TILE_SIZE + TILE_SIZE / 2 - w / 2;
+      const camY = state.py * TILE_SIZE + TILE_SIZE / 2 - h / 2;
+
+      ctx.save();
+      ctx.translate(-Math.round(camX), -Math.round(camY));
+
+      // Draw Map Tiles
+      for (let y = 0; y < mapH; y++) {
+        for (let x = 0; x < mapW; x++) {
+          const tile = m.grid[y][x];
+          const tx = x * TILE_SIZE;
+          const ty = y * TILE_SIZE;
+
+          // Base ground
+          ctx.fillStyle = m.bgColor;
+          ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+
+          if (tile === 1) {
+            ctx.fillStyle = '#F3DFC1';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+          } else if (tile === 2) {
+            ctx.fillStyle = m.zoneType === 'sanctuary' ? '#4F8A70' : '#68A357';
+            ctx.beginPath();
+            ctx.arc(tx + TILE_SIZE / 2, ty + TILE_SIZE / 2 - 2, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = m.zoneType === 'sanctuary' ? '#74B49B' : '#85C46C';
+            ctx.beginPath();
+            ctx.arc(tx + TILE_SIZE / 2 - 4, ty + TILE_SIZE / 2 - 6, 11, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (tile === 3 || tile === 6) {
+            ctx.fillStyle = tile === 6 ? '#5B9A68' : '#7BC47F';
+            for (let g = 0; g < 3; g++) {
+              const gx = tx + 10 + g * 11;
+              const gy = ty + 28;
+              ctx.beginPath();
+              ctx.moveTo(gx - 4, gy);
+              ctx.lineTo(gx, gy - 14);
+              ctx.lineTo(gx + 4, gy);
+              ctx.fill();
+            }
+          } else if (tile === 4) {
+            ctx.fillStyle = '#8AD4F5';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.fillRect(tx + 8, ty + 12, 14, 3);
+          } else if (tile === 5) {
+            ctx.fillStyle = m.id === 'stage2_forest' ? '#F59E0B' : m.id === 'stage3_sanctuary' ? '#A78BFA' : '#F7A8B8';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = 'rgba(74, 55, 40, 0.35)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tx + 1, ty + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          } else if (tile === 7) {
+            // Enterable Building Door
+            ctx.fillStyle = '#8D5B4C';
+            ctx.fillRect(tx + 5, ty + 4, TILE_SIZE - 10, TILE_SIZE - 4);
+            ctx.fillStyle = '#FDE68A';
+            ctx.beginPath();
+            ctx.arc(tx + TILE_SIZE - 12, ty + TILE_SIZE / 2 + 2, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#4A3728';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tx + 5, ty + 4, TILE_SIZE - 10, TILE_SIZE - 4);
+          } else if (tile === 8) {
+            // Stage Warp Portal
+            const pulse = 0.55 + Math.sin(now * 0.006) * 0.25;
+            ctx.fillStyle = `rgba(129, 140, 248, ${pulse})`;
+            ctx.fillRect(tx + 3, ty + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tx + 4, ty + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+          } else if (tile === 9) {
+            // Indoor Exit Mat
+            ctx.fillStyle = '#F87171';
+            ctx.fillRect(tx + 4, ty + 8, TILE_SIZE - 8, TILE_SIZE - 12);
+            ctx.strokeStyle = '#FEF08A';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tx + 6, ty + 10, TILE_SIZE - 12, TILE_SIZE - 16);
+          } else if (tile === 10) {
+            ctx.fillStyle = '#F5E1C8';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = 'rgba(139, 94, 60, 0.14)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(tx, ty, TILE_SIZE, TILE_SIZE);
+          } else if (tile === 11) {
+            ctx.fillStyle = '#7F5539';
+            ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+          } else if (tile === 12) {
+            ctx.fillStyle = '#B08968';
+            ctx.fillRect(tx + 2, ty + 4, TILE_SIZE - 4, TILE_SIZE - 8);
+            ctx.strokeStyle = '#5C3D2E';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(tx + 2, ty + 4, TILE_SIZE - 4, TILE_SIZE - 8);
+          }
+        }
+      }
+
+      // Draw Portal Floating Labels
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      (m.portals || []).forEach(p => {
+        if (!p.label) return;
+        const px = p.x * TILE_SIZE + TILE_SIZE / 2;
+        const py = p.y * TILE_SIZE + TILE_SIZE / 2;
+        ctx.font = 'bold 10px "Jua", sans-serif';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#4A3728';
+        ctx.lineWidth = 3;
+        ctx.strokeText(p.label, px, py - 14);
+        ctx.fillText(p.label, px, py - 14);
+      });
+
+      // Draw Treasure Chests
+      (m.chests || []).forEach(ch => {
+        const opened = state.openedChests.includes(ch.id);
+        const cx = ch.x * TILE_SIZE + TILE_SIZE / 2;
+        const cy = ch.y * TILE_SIZE + TILE_SIZE / 2;
+        const bob = opened ? 0 : Math.sin(now * 0.006) * 2.5;
+        ctx.font = '24px sans-serif';
+        ctx.fillText(opened ? '📭' : '🎁', cx, cy + bob);
+      });
+
+      // Draw Weeds
+      ctx.font = '24px sans-serif';
+      curWeeds.forEach(wd => {
+        if (!wd.active) return;
+        const bob = Math.sin(now * 0.005 + wd.id) * 2;
+        ctx.fillText(wd.isRareGold ? '🌿' : '🌱', wd.x * TILE_SIZE + TILE_SIZE / 2, wd.y * TILE_SIZE + TILE_SIZE / 2 + bob);
+      });
+
+      // Draw NPCs
+      (m.npcs || []).forEach(npc => {
+        const nx = npc.x * TILE_SIZE + TILE_SIZE / 2;
+        const ny = npc.y * TILE_SIZE + TILE_SIZE / 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.14)';
+        ctx.beginPath();
+        ctx.ellipse(nx, ny + 14, 13, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (npc.id.startsWith('sign_')) {
+          ctx.font = '26px sans-serif';
+          ctx.fillText(npc.emoji, nx, ny - 2);
+        } else {
+          const spriteMap = { usagi_npc: 'usagi', rakko_master: 'rakko' };
+          const npcSpriteId = spriteMap[npc.id] || npc.id;
+          const npcImg = getOverworldSpriteImage(npcSpriteId);
+          if (npcImg && npcImg.complete && npcImg.naturalWidth > 0) {
+            ctx.drawImage(npcImg, nx - 21, ny - 25, 42, 42);
+          } else {
+            ctx.font = '28px sans-serif';
+            ctx.fillText(npc.emoji, nx, ny - 2);
+          }
+        }
+
+        // Quest Exclamation Mark above indoor quest givers!
+        const hasPendingQuest = QUESTS_DB.some(q => q.giverNpc === npc.id && !state.claimedQuests.includes(q.id));
+        if (hasPendingQuest) {
+          ctx.font = 'bold 14px "Jua", sans-serif';
+          ctx.fillStyle = '#F59E0B';
+          ctx.fillText('❗', nx, ny - 38 + Math.sin(now * 0.008) * 2);
+        }
+
+        // Nameplate
+        ctx.font = 'bold 10px "Noto Sans KR", sans-serif';
+        ctx.fillStyle = '#4A3728';
+        ctx.fillText(npc.name, nx, ny - 25);
+      });
+
+      // Draw Player (Lead Character)
+      const leadSp = SPECIES_DB.find(s => s.id === state.party[0].speciesId);
+      const pxCenter = state.px * TILE_SIZE + TILE_SIZE / 2;
+      const pyCenter = state.py * TILE_SIZE + TILE_SIZE / 2;
+      const stepBob = Math.abs(Math.sin(walkAnimFrame * 1.4)) * 3;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.beginPath();
+      ctx.ellipse(pxCenter, pyCenter + 15, 14, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const leadImg = getOverworldSpriteImage(leadSp.id);
+      if (leadImg && leadImg.complete && leadImg.naturalWidth > 0) {
+        ctx.drawImage(leadImg, pxCenter - 23, pyCenter - 27 - stepBob, 46, 46);
+      } else {
+        ctx.font = '32px sans-serif';
+        ctx.fillText(leadSp.emoji, pxCenter, pyCenter - 2 - stepBob);
+      }
+
+      // Facing indicator dot
+      const f = getFacingCoord();
+      ctx.strokeStyle = 'rgba(255, 193, 7, 0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(f.x * TILE_SIZE + 6, f.y * TILE_SIZE + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+
+      ctx.restore();
+    }
+
+    let lastLoopTime = performance.now();
+    function gameLoop(now) {
+      const dt = (now - lastLoopTime) / 1000;
+      lastLoopTime = now;
+
+      if (!isModalBlocking()) {
+        moveCooldown -= dt;
+        if (moveCooldown <= 0) {
+          if (keysDown.up)    { tryMoveStep(0, -1, 'up');    moveCooldown = 0.17; }
+          else if (keysDown.down)  { tryMoveStep(0, 1, 'down');   moveCooldown = 0.17; }
+          else if (keysDown.left)  { tryMoveStep(-1, 0, 'left');  moveCooldown = 0.17; }
+          else if (keysDown.right) { tryMoveStep(1, 0, 'right'); moveCooldown = 0.17; }
+        }
+      }
+
+      renderOverworld(now);
+      requestAnimationFrame(gameLoop);
+    }
+
+    /* -----------------------------------------
+       11. AI Auto-Playtest, Diagnostics & Auto-Improve Engine
+       ----------------------------------------- */
+    const autoBot = {
+      running: false,
+      autoImproveEnabled: true,
+      timer: null,
+      lastDir: null,
+      steps: 0,
+      weeds: 0,
+      battles: 0,
+      recruits: 0,
+      recruitAttempts: 0,
+      recruitFails: 0,
+      wins: 0,
+      faints: 0,
+      stepsSinceEncounter: 0,
+      weedDroughtTicks: 0,
+      errors: 0,
+      inBattleTracked: false,
+      logs: []
+    };
+
+    function botLog(msg, level = 'info') {
+      const timeStr = new Date().toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const color = level === 'error' ? 'text-rose-400' : level === 'pass' ? 'text-amber-300' : level === 'improve' ? 'text-fuchsia-300' : 'text-emerald-300';
+      autoBot.logs.push(`<div class="${color}">[${timeStr}] ${msg}</div>`);
+      if (autoBot.logs.length > 50) autoBot.logs.shift();
+      const box = document.getElementById('bot-log-box');
+      if (box) {
+        box.innerHTML = autoBot.logs.join('');
+        box.scrollTop = box.scrollHeight;
+      }
+      updateBotUI();
+    }
+
+    function updateBotUI() {
+      const badge = document.getElementById('bot-status-badge');
+      const runBtn = document.getElementById('bot-run-btn');
+      const errEl = document.getElementById('bot-stat-errors');
+      const verEl = document.getElementById('bot-version-label');
+      const aiBtn = document.getElementById('bot-autoimprove-btn');
+      const patchBox = document.getElementById('bot-patch-box');
+
+      if (verEl) {
+        const pv = state.tuning.patchVersion || 0;
+        verEl.textContent = pv > 0 ? `Beta v0.1.${pv} (자동 개선 ${pv}회)` : 'Beta v0.1.0 (기본 밸런스)';
+      }
+      if (aiBtn) {
+        aiBtn.textContent = autoBot.autoImproveEnabled ? '자동: ON' : '자동: OFF';
+        aiBtn.className = autoBot.autoImproveEnabled
+          ? 'btn-rpg bg-amber-100 text-amber-900 rounded-xl py-1.5 px-1.5 font-jua text-[11px]'
+          : 'btn-rpg bg-slate-200 text-slate-600 rounded-xl py-1.5 px-1.5 font-jua text-[11px]';
+      }
+      if (patchBox) {
+        const patches = state.tuning.appliedPatches || [];
+        if (patches.length === 0) {
+          patchBox.innerHTML = '<div>아직 적용된 자동 개선 패치가 없습니다.</div>';
+        } else {
+          patchBox.innerHTML = patches.slice(-4).reverse().map(p => `<div>• ${p}</div>`).join('');
+        }
+      }
+      if (badge) {
+        badge.textContent = autoBot.running ? '자동 탐험 중' : '대기 중';
+        badge.className = autoBot.running
+          ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500 text-white animate-pulse'
+          : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+      }
+      if (runBtn) {
+        runBtn.textContent = autoBot.running ? '⏹ 테스트 중지' : '▶ 자동 탐험 시작';
+        runBtn.className = autoBot.running
+          ? 'btn-rpg bg-rose-500 text-white rounded-xl py-1.5 px-2 font-jua text-xs'
+          : 'btn-rpg bg-indigo-500 text-white rounded-xl py-1.5 px-2 font-jua text-xs';
+      }
+      const expEl = document.getElementById('bot-stat-explore');
+      const btlEl = document.getElementById('bot-stat-battle');
+      if (expEl) expEl.textContent = `${autoBot.steps} / ${autoBot.weeds}`;
+      if (btlEl) btlEl.textContent = `${autoBot.battles} / ${autoBot.recruits}`;
+      if (errEl) {
+        errEl.textContent = `${autoBot.errors}건`;
+        errEl.className = autoBot.errors > 0 ? 'font-jua text-xs text-rose-600' : 'font-jua text-xs text-emerald-700';
+      }
+    }
+
+    function toggleAutoTestPanel() {
+      const panel = document.getElementById('autotest-panel');
+      if (!panel) return;
+      panel.classList.toggle('hidden');
+      updateBotUI();
+    }
+
+    function toggleAutoImproveMode() {
+      autoBot.autoImproveEnabled = !autoBot.autoImproveEnabled;
+      botLog(`테스트 후 자동 개선 모드: ${autoBot.autoImproveEnabled ? 'ON' : 'OFF'}`, 'improve');
+      updateBotUI();
+    }
+
+    function toggleAutoBotRun() {
+      if (autoBot.running) {
+        autoBot.running = false;
+        if (autoBot.timer) clearInterval(autoBot.timer);
+        autoBot.timer = null;
+        botLog('자동 플레이 테스트를 중지했습니다.', 'info');
+        if (autoBot.autoImproveEnabled && autoBot.steps >= 5) {
+          runAutoImprove(true);
+        }
+      } else {
+        autoBot.running = true;
+        botLog('AI 자동 탐험 테스트 시작! (이동·풀뽑기·전투·상태 검증)', 'pass');
+        autoBot.timer = setInterval(runAutoBotTick, 280);
+      }
+      updateBotUI();
+    }
+
+    // Core Post-Test Auto-Improvement & Self-Healing Engine
+    function runAutoImprove(triggeredByAuto = false) {
+      const changes = [];
+      const t = state.tuning;
+
+      // 1. Self-Healing: Fix corrupted stats, invalid coordinates, or stuck states
+      const lead = state.party[0];
+      const effMaxHp = lead ? getMemberEffectiveMaxHp(lead) : 36;
+      if (!lead || isNaN(lead.hp) || lead.hp < 0 || lead.hp > effMaxHp) {
+        if (lead) lead.hp = effMaxHp;
+        autoBot.errors = Math.max(0, autoBot.errors - 1);
+        changes.push('자가 복구: 선두 체력 데이터 정상화');
+      }
+      if (isNaN(state.coins) || state.coins < 0) {
+        state.coins = 50;
+        changes.push('자가 복구: 코인 음수 오류 복원');
+      }
+      if (!isTileWalkable(state.px, state.py)) {
+        state.mapId = 'stage1_village';
+        state.px = 6; state.py = 7;
+        updateZoneLabel();
+        changes.push('자가 복구: 벽 끼임 감지 → 1단계 마을 광장 복귀');
+      }
+
+      // 2. Balance Tuning: Wild Encounter Rate
+      if (autoBot.stepsSinceEncounter >= 28 && t.encounterRate < 0.38) {
+        t.encounterRate = +(Math.min(0.38, t.encounterRate + 0.04)).toFixed(2);
+        autoBot.stepsSinceEncounter = 0;
+        changes.push(`조우율 상향 (${Math.round(t.encounterRate * 100)}%) — 탐험 지루함 개선`);
+      } else if (autoBot.battles >= 4 && autoBot.steps > 0 && (autoBot.battles / autoBot.steps) > 0.22 && t.encounterRate > 0.16) {
+        t.encounterRate = +(Math.max(0.16, t.encounterRate - 0.03)).toFixed(2);
+        changes.push(`조우율 완화 (${Math.round(t.encounterRate * 100)}%) — 과도한 전투 빈도 조절`);
+      }
+
+      // 3. Balance Tuning: Friend Recruitment Fairness
+      if (autoBot.recruitFails >= 1 && t.recruitBonus < 0.24) {
+        t.recruitBonus = +(Math.min(0.24, t.recruitBonus + 0.08)).toFixed(2);
+        autoBot.recruitFails = 0;
+        changes.push(`푸딩 영입 성공률 +${Math.round(t.recruitBonus * 100)}% 보정`);
+      }
+
+      // 4. Balance Tuning: Combat Difficulty & Recovery Support
+      if (autoBot.faints >= 1 && t.enemyAtkMult > 0.75) {
+        t.enemyAtkMult = +(Math.max(0.75, t.enemyAtkMult - 0.1)).toFixed(2);
+        state.potions++;
+        autoBot.faints = 0;
+        changes.push(`괴이 공격력 ${Math.round(t.enemyAtkMult * 100)}% 하향 + 회복음료 1개 지원`);
+      } else if (autoBot.wins >= 4 && autoBot.faints === 0 && t.enemyAtkMult < 1.15) {
+        t.enemyAtkMult = +(Math.min(1.15, t.enemyAtkMult + 0.05)).toFixed(2);
+        autoBot.wins = 0;
+        changes.push(`전투 긴장감 강화 (적 공격력 ${Math.round(t.enemyAtkMult * 100)}%)`);
+      }
+
+      // 5. Economy & Weed Respawn Optimization
+      const curWeeds = getCurrentWeeds();
+      const activeWeedCount = curWeeds.filter(w => w.active).length;
+      if ((activeWeedCount <= 3 || autoBot.weedDroughtTicks >= 6) && t.weedRespawnMs > 7000) {
+        t.weedRespawnMs = Math.max(7000, t.weedRespawnMs - 2500);
+        curWeeds.forEach(w => { if (!w.active) w.active = true; });
+        autoBot.weedDroughtTicks = 0;
+        changes.push(`잡초 재생 속도 단축 (${(t.weedRespawnMs / 1000).toFixed(1)}초) + 즉시 보충`);
+      } else if (state.coins < 40 && t.weedCoinBonus < 10) {
+        t.weedCoinBonus += 5;
+        changes.push(`풀뽑기 코인 보상 +${t.weedCoinBonus}🪙 상향 (초반 경제 개선)`);
+      }
+
+      // 6. If manual trigger found no urgent issues, apply a smart quality-of-life micro-polish
+      if (changes.length === 0 && !triggeredByAuto) {
+        if (t.weedCoinBonus < 5) {
+          t.weedCoinBonus += 5;
+          changes.push('최적화 패치: 풀뽑기 보너스 +5🪙 적용');
+        } else if (t.recruitBonus < 0.08) {
+          t.recruitBonus = 0.08;
+          changes.push('최적화 패치: 친구 영입 확률 +8% 적용');
+        } else {
+          botLog('✨ 분석 완료: 현재 게임 밸런스와 상태가 매우 안정적입니다!', 'improve');
+          showToast('✨ 현재 밸런스가 이미 최적화되어 있습니다!');
+          return;
+        }
+      }
+
+      if (changes.length > 0) {
+        t.patchVersion = (t.patchVersion || 0) + 1;
+        const verTag = `v0.1.${t.patchVersion}`;
+        changes.forEach(c => {
+          t.appliedPatches.push(`[${verTag}] ${c}`);
+          botLog(`✨ 자동 개선(${verTag}): ${c}`, 'improve');
+        });
+        if (t.appliedPatches.length > 15) t.appliedPatches = t.appliedPatches.slice(-15);
+        writeSave();
+        Sound.fanfare();
+        showToast(`✨ 자동 개선 ${verTag} 적용 완료! (${changes.length}건)`);
+      }
+      updateBotUI();
+    }
+
+    function resetTuningDefaults() {
+      state.tuning = {
+        patchVersion: 0,
+        encounterRate: 0.24,
+        recruitBonus: 0,
+        weedRespawnMs: 14000,
+        enemyAtkMult: 1.0,
+        weedCoinBonus: 0,
+        appliedPatches: []
+      };
+      writeSave();
+      botLog('자동 개선 패치를 기본 밸런스(v0.1.0)로 복원했습니다.', 'info');
+      showToast('🔄 기본 밸런스(v0.1.0)로 복원되었습니다.');
+      updateBotUI();
+    }
+
+    // Check core game invariants every tick to catch hidden state bugs
+    function verifyGameInvariants() {
+      const m = getCurrentMap();
+      const mapH = m.grid.length;
+      const mapW = m.grid[0].length;
+      const lead = state.party[0];
+      const effMaxHp = lead ? getMemberEffectiveMaxHp(lead) : 36;
+      if (!lead || isNaN(lead.hp) || lead.hp < 0 || lead.hp > effMaxHp) {
+        autoBot.errors++;
+        botLog(`ERR: 선두 체력 이상 감지 (${lead ? lead.hp : 'none'})`, 'error');
+      }
+      if (isNaN(state.coins) || state.coins < 0 || isNaN(state.snacks) || state.snacks < 0) {
+        autoBot.errors++;
+        botLog(`ERR: 재화 수치 이상 (코인:${state.coins}, 푸딩:${state.snacks})`, 'error');
+      }
+      if (state.px < 0 || state.px >= mapW || state.py < 0 || state.py >= mapH) {
+        autoBot.errors++;
+        botLog(`ERR: 플레이어 맵 이탈 (${state.px}, ${state.py})`, 'error');
+        state.mapId = 'stage1_village';
+        state.px = 6; state.py = 7;
+        updateZoneLabel();
+      }
+    }
+
+    function runAutoBotTick() {
+      try {
+        verifyGameInvariants();
+
+        // 1. Handle Dialogue Overlay
+        if (!document.getElementById('dialogue-overlay').classList.contains('hidden')) {
+          const choices = document.querySelectorAll('#dlg-choices button');
+          if (choices.length > 0) {
+            choices[0].click();
+          } else {
+            advanceDialogue();
+          }
+          return;
+        }
+
+        // 2. Handle Menu Modal
+        if (!document.getElementById('menu-modal').classList.contains('hidden')) {
+          closeMenuModal();
+          return;
+        }
+
+        // 3. Handle Turn-Based Battle
+        if (!document.getElementById('battle-overlay').classList.contains('hidden') && battle) {
+          if (!autoBot.inBattleTracked) {
+            autoBot.inBattleTracked = true;
+            autoBot.battles++;
+            botLog(`배틀 돌입: ${battle.enemy.name} (Lv.${battle.enemy.level})`, 'pass');
+          }
+          if (battle.busy) return;
+
+          const en = battle.enemy;
+          const prevPartyLen = state.party.length;
+          if (en.isRecruitable && state.snacks > 0 && en.hp <= en.maxHp * 0.68) {
+            battleAction('recruit');
+            if (state.party.length > prevPartyLen) {
+              autoBot.recruits++;
+              botLog(`영입 성공! [${en.rawName}] 파티 합류`, 'pass');
+            }
+          } else {
+            battleAction(Math.random() < 0.45 ? 'skill' : 'attack');
+          }
+          updateBotUI();
+          return;
+        } else {
+          autoBot.inBattleTracked = false;
+        }
+
+        // 4. Auto-claim completed quests
+        const readyQuest = QUESTS_DB.find(q => !state.claimedQuests.includes(q.id) && (state.stats[q.stat] || 0) >= q.target);
+        if (readyQuest) {
+          claimQuestReward(readyQuest.id);
+          botLog(`미션 자동 완료 검증: ${readyQuest.title}`, 'pass');
+          return;
+        }
+
+        // 5. Overworld: Open chest or Pull weed if nearby
+        const m = getCurrentMap();
+        const curWeeds = getCurrentWeeds();
+        const front = getFacingCoord();
+        const nearChest = (m.chests || []).find(c => c.x === front.x && c.y === front.y && !state.openedChests.includes(c.id));
+        if (nearChest) {
+          triggerInteract();
+          botLog(`보물상자 자동 개봉: ${nearChest.itemId}`, 'pass');
+          updateBotUI();
+          return;
+        }
+        const nearWeed = curWeeds.find(w => w.active && ((w.x === state.px && w.y === state.py) || (w.x === front.x && w.y === front.y)));
+        if (nearWeed) {
+          const prevWeeds = state.stats.weedsPulled;
+          triggerInteract();
+          if (state.stats.weedsPulled > prevWeeds) {
+            autoBot.weeds++;
+            botLog(`풀뽑기 성공 (누적 ${state.stats.weedsPulled}포기, 🪙${state.coins})`, 'info');
+          }
+          updateBotUI();
+          return;
+        }
+
+        // 6. Smart Exploration Movement (Seek active weed or encounter grass)
+        const dirs = [
+          { name: 'up', dx: 0, dy: -1, opp: 'down' },
+          { name: 'down', dx: 0, dy: 1, opp: 'up' },
+          { name: 'left', dx: -1, dy: 0, opp: 'right' },
+          { name: 'right', dx: 1, dy: 0, opp: 'left' }
+        ].filter(d => isTileWalkable(state.px + d.dx, state.py + d.dy));
+
+        if (dirs.length === 0) {
+          autoBot.errors++;
+          botLog('ERR: 이동 가능한 타일이 없습니다 (고립 감지)', 'error');
+          return;
+        }
+
+        let target = null;
+        const activeWeeds = curWeeds.filter(w => w.active);
+        if (activeWeeds.length <= 3) autoBot.weedDroughtTicks++;
+        if (activeWeeds.length > 0 && (state.stats.weedsPulled < 5 || Math.random() < 0.55)) {
+          activeWeeds.sort((a, b) => (Math.abs(a.x - state.px) + Math.abs(a.y - state.py)) - (Math.abs(b.x - state.px) + Math.abs(b.y - state.py)));
+          target = activeWeeds[0];
+        } else {
+          target = { x: 11, y: 7 };
+        }
+
+        let chosenDir = null;
+        if (target && Math.random() < 0.72) {
+          dirs.sort((a, b) => {
+            const da = Math.abs(state.px + a.dx - target.x) + Math.abs(state.py + a.dy - target.y);
+            const db = Math.abs(state.px + b.dx - target.x) + Math.abs(state.py + b.dy - target.y);
+            return da - db;
+          });
+          chosenDir = dirs[0];
+        } else {
+          const nonBack = dirs.filter(d => d.name !== autoBot.lastDir);
+          const pool = nonBack.length > 0 ? nonBack : dirs;
+          chosenDir = pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        autoBot.lastDir = chosenDir.opp;
+        tryMoveStep(chosenDir.dx, chosenDir.dy, chosenDir.name);
+        autoBot.steps++;
+
+        // Periodic live auto-improvement cycle every 30 steps
+        if (autoBot.autoImproveEnabled && autoBot.steps > 0 && autoBot.steps % 30 === 0) {
+          runAutoImprove(true);
+        }
+
+        // Occasionally trigger grass search
+        const curTile = m.grid[state.py][state.px];
+        if ((curTile === 3 || curTile === 6) && autoBot.steps % 9 === 0) {
+          triggerInteract();
+        }
+        updateBotUI();
+      } catch (err) {
+        autoBot.errors++;
+        botLog(`ERR: ${err.message}`, 'error');
+      }
+    }
+
+    // Instant Self-Test Diagnostics Suite
+    function runQuickDiagnostics() {
+      botLog('=== ⚡ 빠른 전체 자가 진단 시작 ===', 'pass');
+      let passed = 0;
+      const total = 6;
+
+      try {
+        // Test 1: Multi-Stage Maps & Portals
+        const mapKeys = Object.keys(MAPS);
+        if (mapKeys.length >= 6 && isTileWalkable(state.px, state.py)) {
+          passed++; botLog(`[PASS] 1/6 단계별 맵·실내 ${mapKeys.length}종 및 포털 정상`, 'info');
+        } else {
+          autoBot.errors++; botLog('[FAIL] 1/6 맵 데이터 이상', 'error');
+        }
+
+        // Test 2: Character SVG Generation
+        const allIds = [...SPECIES_DB.map(s => s.id), 'armor_guy', 'ramen_master', 'chimera'];
+        const svgOk = allIds.every(id => {
+          const s = getCharSVG(id);
+          return typeof s === 'string' && s.includes('<svg') && s.includes('</svg>');
+        });
+        if (svgOk) {
+          passed++; botLog(`[PASS] 2/6 캐릭터 벡터 아트 ${allIds.length}종 렌더링 정상`, 'info');
+        } else {
+          autoBot.errors++; botLog('[FAIL] 2/6 캐릭터 SVG 생성 오류', 'error');
+        }
+
+        // Test 3: Items & Stat Bonus Engine
+        const b = getPartyBonuses();
+        if (ITEMS_DB.length >= 6 && typeof b.atk === 'number' && typeof b.hp === 'number') {
+          passed++; botLog(`[PASS] 3/6 수집 장비 ${ITEMS_DB.length}종 및 스탯 반영 정상`, 'info');
+        } else {
+          autoBot.errors++; botLog('[FAIL] 3/6 장비 스탯 계산 오류', 'error');
+        }
+
+        // Test 4: LocalStorage Save/Load
+        writeSave();
+        const saved = localStorage.getItem(SAVE_KEY);
+        if (saved && JSON.parse(saved).party.length >= 1) {
+          passed++; botLog('[PASS] 4/6 세이브/로드 무결성 확인 완료', 'info');
+        } else {
+          autoBot.errors++; botLog('[FAIL] 4/6 로컬 저장소 응답 오류', 'error');
+        }
+
+        // Test 5: Menu & UI DOM Check
+        const domIds = ['hud-coins', 'hud-snacks', 'battle-overlay', 'dialogue-overlay', 'menu-modal'];
+        if (domIds.every(id => !!document.getElementById(id))) {
+          passed++; botLog('[PASS] 5/6 핵심 UI/모달 DOM 연결 정상', 'info');
+        } else {
+          autoBot.errors++; botLog('[FAIL] 5/6 누락된 UI 요소 감지', 'error');
+        }
+
+        // Test 6: Runtime State Invariants
+        verifyGameInvariants();
+        if (autoBot.errors === 0) {
+          passed++; botLog('[PASS] 6/6 런타임 에러 및 수치 이상 0건', 'info');
+        } else {
+          botLog(`[WARN] 6/6 누적 에러 ${autoBot.errors}건 확인 필요`, 'error');
+        }
+
+        botLog(`=== 진단 완료: ${passed}/${total} 통과 ===`, passed === total ? 'pass' : 'error');
+        showToast(`🤖 자가 진단 완료: ${passed}/${total} 항목 통과!`);
+        if (autoBot.autoImproveEnabled && (passed < total || autoBot.errors > 0)) {
+          runAutoImprove(true);
+        }
+      } catch (e) {
+        autoBot.errors++;
+        botLog(`진단 중 예외 발생: ${e.message}`, 'error');
+      }
+      updateBotUI();
+    }
+
+    function initAutoTestHooks() {
+      window.addEventListener('error', (e) => {
+        autoBot.errors++;
+        botLog(`런타임 에러: ${e.message}`, 'error');
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        autoBot.errors++;
+        botLog(`비동기 에러: ${e.reason}`, 'error');
+      });
+    }
+
+    window.onload = function () {
+      initAutoTestHooks();
+      loadSave();
+      resizeCanvas();
+      spawnWeeds();
+      updateZoneLabel();
+      updateTopHUD();
+      updateBotUI();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
